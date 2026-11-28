@@ -95,8 +95,25 @@
     .bubble .stk{ font-size:84px; line-height:1.1; }
     .bubble img.gif{ display:block; max-width:260px; max-height:260px; border-radius:12px; }
     .bubble .time{ font-size:10.5px; color:var(--muted); text-align:right; margin-top:2px; }
-    .bubble .del{ position:absolute; top:-8px; right:-8px; display:none; width:20px; height:20px; border-radius:50%; border:none; background:rgba(255,107,107,0.9); color:#fff; cursor:pointer; font-size:11px; line-height:1; }
-    .bubble:hover .del{ display:block; }
+    .acts{ position:absolute; top:calc(100% + 4px); z-index:6; display:none; align-items:center; gap:2px; padding:3px 6px; background:var(--panel-2); border:1px solid var(--line); border-radius:999px; box-shadow:var(--shadow-lg); white-space:nowrap; }
+    .row:not(.me) .acts{ left:0; } .row.me .acts{ right:0; }
+    .acts button{ background:none; border:none; cursor:pointer; font-size:19px; padding:3px 5px; border-radius:8px; line-height:1; color:var(--text); }
+    .acts button:hover{ background:rgba(255,255,255,0.1); }
+    .quote{ border-left:3px solid var(--gold); background:rgba(255,255,255,0.06); border-radius:6px; padding:4px 8px; margin-bottom:5px; cursor:pointer; max-width:100%; }
+    .quote b{ display:block; color:var(--gold); font-size:12px; }
+    .quote span{ display:block; color:var(--muted); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px; }
+    .bubble.media .quote{ background:var(--panel); }
+    .reacts{ display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+    .react{ background:rgba(255,255,255,0.08); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:2px 8px; font-size:13px; cursor:pointer; }
+    .react.mine{ background:rgba(255,212,0,0.2); border-color:rgba(255,212,0,0.55); }
+    .row.flash .bubble{ animation:flash 1.2s ease; }
+    @keyframes flash{ 0%,60%{ box-shadow:0 0 0 3px rgba(255,212,0,0.55); } 100%{ box-shadow:none; } }
+    .reply-bar{ align-items:center; gap:10px; padding:8px 26px; background:var(--overlay-soft); border-top:1px solid var(--line); }
+    .reply-bar .rb-text{ flex:1; min-width:0; border-left:3px solid var(--gold); padding-left:10px; font-size:13px; }
+    .reply-bar .rb-text b{ display:block; color:var(--gold); }
+    .reply-bar .rb-text span{ display:block; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .reply-bar button{ background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:4px 8px; }
+    @media (hover:hover){ .bubble:hover .acts{ display:flex; } }
     .nav-avatar{ display:none; width:38px; height:38px; border-radius:50%; border:2px solid var(--gold); align-items:center; justify-content:center; font-weight:700; font-size:14px; color:#fff; text-decoration:none; background-size:cover; background-position:center; flex-shrink:0; }
     .tool-btn{ width:44px; height:44px; flex:none; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:20px; cursor:pointer; }
     .tool-btn:hover{ border-color:var(--gold); }
@@ -171,7 +188,7 @@
     .ai-input-row input:focus{ border-color:var(--gold); }
 
     .side-toggle, .side-backdrop{ display:none; }
-    .bubble.show-del .del{ display:block; }
+    .bubble.show-acts .acts{ display:flex; }
     @media(max-width:760px){
       .sidebar{
         position:fixed; top:0; bottom:0; left:0; width:82vw; max-width:310px; z-index:90;
@@ -197,6 +214,7 @@
       .input-area .btn{ padding:11px 14px; }
       .picker{ position:fixed; left:8px; right:8px; bottom:calc(64px + env(safe-area-inset-bottom)); width:auto; max-width:none; height:min(52dvh,340px); }
       .video-pane .video-note{ padding:8px 12px; }
+      .reply-bar{ padding:8px 12px; }
       .ai-modal{ left:3vw; right:3vw; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; height:78dvh; max-height:78dvh; resize:none; }
       .ai-input-row input{ font-size:16px; }
     }
@@ -252,6 +270,11 @@
 
       <div id="chat" class="chat-box"></div>
 
+      <div class="reply-bar" id="replyBar" style="display:none">
+        <div class="rb-text"><b id="rbNick"></b><span id="rbText"></span></div>
+        <button type="button" id="rbClose" aria-label="Cancel">✕</button>
+      </div>
+
       <div class="input-area" id="inputArea">
         <div class="picker" id="picker">
           <div class="p-tabs">
@@ -290,7 +313,9 @@
     let currentThread = { type: 'group', id: 'main', label: 'Asosiy' };
     let currentMode = 'chat'; // 'chat' | 'video'
     let currentField = null;   // foydalanuvchi sohasi (til almashganda sidebar'ni qayta chizish uchun)
-    let lastMessages = null;   // oxirgi xabarlar (bo'sh holat matnini qayta chizish uchun)
+    let lastMessages = null;
+    let replyingTo = null;     // { id, nick, text } — javob berilayotgan xabar
+    let stickBottom = true;    // yangi xabar yuborilganda pastga tushirish   // oxirgi xabarlar (bo'sh holat matnini qayta chizish uchun)
     let myUid = null;
     let myPhoto = '';
     let isAdmin = false;
@@ -343,6 +368,7 @@
     function listenMessages(){
       if (unsubMessages) unsubMessages();
       chatEl.innerHTML = '<p class="empty">' + tr('chat.loading') + '</p>';
+      lastMessages = null; setReply(null);
       unsubMessages = messagesRef().orderBy('time', 'asc').limitToLast(200).onSnapshot(snap => {
         renderMessages(snap.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' }))));
       }, err => {
@@ -359,6 +385,9 @@
       return d.toLocaleDateString();
     }
     function renderMessages(messages) {
+      // Reaksiya kabi o'zgarishlarda o'qib turgan joyingiz sakramasligi uchun: faqat pastda bo'lsangiz pastga tushiramiz
+      const wasNear = lastMessages === null || stickBottom || (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 160);
+      const prevTop = chatEl.scrollTop;
       lastMessages = messages;
       chatEl.innerHTML = '';
       if (messages.length === 0) { chatEl.innerHTML = '<p class="empty">' + tr('chat.empty') + '</p>'; return; }
@@ -386,10 +415,18 @@
             row.appendChild(av);
           } else { const sp = document.createElement('div'); sp.className = 'av-spacer'; row.appendChild(sp); }
         }
+        row.dataset.mid = msg.id;
         const bub = document.createElement('div'); bub.className = 'bubble' + (type !== 'text' ? ' media' : '');
         if (!mine && !sameAsPrev) {
           const who = document.createElement('a'); who.className = 'who'; who.href = 'profile.html?user=' + encodeURIComponent(nick); who.textContent = nick;
           bub.appendChild(who); bub.appendChild(document.createElement('br'));
+        }
+        if (msg.replyTo && typeof msg.replyTo === 'object') {
+          const q = document.createElement('div'); q.className = 'quote';
+          const qb = document.createElement('b'); qb.textContent = String(msg.replyTo.nick || '').slice(0, 40);
+          const qs = document.createElement('span'); qs.textContent = String(msg.replyTo.text || '').slice(0, 80);
+          q.append(qb, qs); q.onclick = e => { e.stopPropagation(); jumpTo(msg.replyTo.id); };
+          bub.appendChild(q);
         }
         if (type === 'gif' && okGif(msg.gif)) {
           const img = document.createElement('img'); img.className = 'gif'; img.src = okGif(msg.gif); img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.alt = 'GIF';
@@ -399,24 +436,36 @@
         } else {
           const t = document.createElement('div'); t.className = 'txt'; t.textContent = msg.text; bub.appendChild(t);
         }
+        const rx = (msg.reactions && typeof msg.reactions === 'object') ? msg.reactions : {};
+        const shown = Object.keys(rx).filter(k => k.length <= 8 && Array.isArray(rx[k]) && rx[k].length).slice(0, 12);
+        if (shown.length) {
+          const rd = document.createElement('div'); rd.className = 'reacts';
+          shown.forEach(e => {
+            const c = document.createElement('button'); c.type = 'button'; c.className = 'react' + (rx[e].indexOf(myUid) !== -1 ? ' mine' : '');
+            c.textContent = e + ' ' + rx[e].length; c.onclick = ev => { ev.stopPropagation(); toggleReaction(msg, e); };
+            rd.appendChild(c);
+          });
+          bub.appendChild(rd);
+        }
         const tm = document.createElement('div'); tm.className = 'time'; tm.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         bub.appendChild(tm);
-        if (mine || isAdmin) {
-          const del = document.createElement('button'); del.className = 'del'; del.textContent = '✕'; del.title = tr('chat.delete'); del.onclick = () => deleteMessage(msg.id);
-          bub.appendChild(del);
-        }
+        bub.appendChild(buildActs(msg, nick, mine || isAdmin));
         row.appendChild(bub); chatEl.appendChild(row);
       });
-      chatEl.scrollTop = chatEl.scrollHeight;
+      chatEl.scrollTop = wasNear ? chatEl.scrollHeight : prevTop;
+      stickBottom = false;
     }
 
     async function sendPayload(extra, preview) {
       if (!myUid) return false;
       try {
-        await messagesRef().add(Object.assign({
+        const payload = Object.assign({
           senderUid: myUid, senderNickname: username, text: preview,
           time: firebase.firestore.FieldValue.serverTimestamp()
-        }, extra || {}));
+        }, extra || {});
+        if (replyingTo) payload.replyTo = replyingTo;
+        await messagesRef().add(payload);
+        setReply(null); stickBottom = true;
         if (currentThread.type === 'dm') {
           await db.collection('dms').doc(currentThread.id).set({
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -437,6 +486,52 @@
       if (!(await sendPayload({}, text))) inputEl.value = text;
     }
 
+    // ---------- Javob berish va reaksiyalar ----------
+    const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+    function msgPreview(m){
+      const t = m.type || 'text';
+      if (t === 'gif') return tr('chat.gifLabel');
+      if (t === 'sticker') return String(m.sticker || '').slice(0, 16);
+      return String(m.text || '').slice(0, 80);
+    }
+    function setReply(msg, nick){
+      const bar = document.getElementById('replyBar');
+      if (!msg) { replyingTo = null; bar.style.display = 'none'; return; }
+      replyingTo = { id: msg.id, nick: String(nick).slice(0, 40), text: msgPreview(msg) };
+      document.getElementById('rbNick').textContent = replyingTo.nick;
+      document.getElementById('rbText').textContent = replyingTo.text;
+      bar.style.display = 'flex'; inputEl.focus();
+    }
+    function jumpTo(id){
+      if (!id) return;
+      const row = chatEl.querySelector('[data-mid="' + CSS.escape(String(id)) + '"]');
+      if (!row) return;
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1300);
+    }
+    async function toggleReaction(msg, emoji){
+      const has = !!(msg.reactions && Array.isArray(msg.reactions[emoji]) && msg.reactions[emoji].indexOf(myUid) !== -1);
+      const FV = firebase.firestore.FieldValue;
+      try {
+        await messagesRef().doc(msg.id).update(new firebase.firestore.FieldPath('reactions', emoji), has ? FV.arrayRemove(myUid) : FV.arrayUnion(myUid));
+      } catch (e) { alert(tr('chat.reactFail') + (e.code || e.message)); }
+    }
+    function buildActs(msg, nick, canDelete){
+      const box = document.createElement('div'); box.className = 'acts';
+      QUICK.forEach(e => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = e;
+        b.onclick = ev => { ev.stopPropagation(); toggleReaction(msg, e); }; box.appendChild(b);
+      });
+      const rp = document.createElement('button'); rp.type = 'button'; rp.textContent = '↩'; rp.title = tr('chat.reply');
+      rp.onclick = ev => { ev.stopPropagation(); setReply(msg, nick); }; box.appendChild(rp);
+      if (canDelete) {
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = '🗑'; del.title = tr('chat.delete');
+        del.onclick = ev => { ev.stopPropagation(); deleteMessage(msg.id); }; box.appendChild(del);
+      }
+      return box;
+    }
+    document.getElementById('rbClose').addEventListener('click', () => setReply(null));
+
     async function deleteMessage(id) {
       try { await messagesRef().doc(id).delete(); }
       catch (e) { alert(tr('chat.delFail') + (e.code || e.message)); }
@@ -455,6 +550,7 @@
       chatEl.style.display = isVideo ? 'none' : 'flex';
       inputAreaEl.style.display = isVideo ? 'none' : 'flex';
       videoPaneEl.style.display = isVideo ? 'flex' : 'none';
+      if (isVideo) setReply(null);
       if (isVideo) {
         videoFrameEl.src = 'https://meet.jit.si/' + videoRoomName(currentThread.id) + '#config.prejoinPageEnabled=true';
       } else {
@@ -685,10 +781,10 @@
     document.querySelectorAll('#picker .p-tabs button').forEach(b => b.addEventListener('click', () => { pTab = b.dataset.tab; renderPicker(); }));
 
     IC.extend({
-      uz: { 'chat.today': "Bugun", 'chat.yesterday': "Kecha", 'chat.gifLabel': "🎞 GIF",
+      uz: { 'chat.reply': "Javob berish", 'chat.reactFail': "Reaksiya qo'yilmadi: ", 'chat.today': "Bugun", 'chat.yesterday': "Kecha", 'chat.gifLabel': "🎞 GIF",
             'gif.search': "GIF qidirish...", 'gif.urlHint': "GIF havolasini qo'ying (Giphy yoki Tenor)",
             'gif.bad': "Faqat Giphy yoki Tenor havolasi mumkin (to'g'ridan-to'g'ri .gif).", 'gif.loadFail': "GIF'lar yuklanmadi." },
-      en: { 'chat.today': "Today", 'chat.yesterday': "Yesterday", 'chat.gifLabel': "🎞 GIF",
+      en: { 'chat.reply': "Reply", 'chat.reactFail': "Could not react: ", 'chat.today': "Today", 'chat.yesterday': "Yesterday", 'chat.gifLabel': "🎞 GIF",
             'gif.search': "Search GIFs...", 'gif.urlHint': "Paste a GIF link (Giphy or Tenor)",
             'gif.bad': "Only Giphy or Tenor links are allowed (direct .gif).", 'gif.loadFail': "Could not load GIFs." }
     });
@@ -701,10 +797,13 @@
     backdropEl.addEventListener('click', () => toggleSide(false));
     sidebarEl.addEventListener('click', e => { if (e.target.closest('button.btn') || e.target.closest('.people-result button')) toggleSide(false); });
     chatEl.addEventListener('click', e => {
+      if (e.target.closest('.acts') || e.target.closest('a')) return;
       const b = e.target.closest('.bubble');
-      if (!b || !b.querySelector('.del')) return;
-      document.querySelectorAll('.bubble.show-del').forEach(x => { if (x !== b) x.classList.remove('show-del'); });
-      b.classList.toggle('show-del');
+      document.querySelectorAll('.bubble.show-acts').forEach(x => { if (x !== b) x.classList.remove('show-acts'); });
+      if (!b) return;
+      b.classList.toggle('show-acts');
+      const a = b.querySelector('.acts');
+      if (a && b.classList.contains('show-acts')) a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
 
     // Til almashganda JS yaratgan matnlarni yangilaymiz

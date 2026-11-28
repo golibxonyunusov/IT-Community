@@ -1,0 +1,22 @@
+// ============================================================
+// Chat xabarlari: reaksiya va javob berish uchun qoidalar.
+// firestore.rules ichidagi `match /databases/{database}/documents { ... }` ICHIGA qo'shing.
+// Keyin Firebase Console -> Firestore -> Rules -> Publish.
+// ============================================================
+
+// 1) Reaksiya: kirgan har bir foydalanuvchi boshqaning xabarida FAQAT 'reactions' maydonini o'zgartira oladi.
+match /groups/{gid}/messages/{mid} {
+  allow update: if request.auth != null
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+}
+
+// Shaxsiy yozishmada faqat ikki ishtirokchi reaksiya qo'ya oladi
+match /dms/{did}/messages/{mid} {
+  allow update: if request.auth != null
+    && request.auth.uid in get(/databases/$(database)/documents/dms/$(did)).data.participants
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+}
+
+// 2) Agar xabar YARATISH qoidangiz maydonlarni cheklasa (hasOnly([...])), ro'yxatga
+//    shu yangi maydonlarni qo'shing: 'type', 'gif', 'sticker', 'replyTo'
+//    (oldingi qadamdagi GIF/stiker uchun ham kerak).
