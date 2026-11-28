@@ -187,6 +187,20 @@
     }
     .ai-input-row input:focus{ border-color:var(--gold); }
 
+    .bell{ position:relative; display:none; }
+    .bell-count{ position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--danger); color:#fff; font-size:11px; font-weight:700; display:none; align-items:center; justify-content:center; }
+    .notif-panel{ position:fixed; top:64px; right:12px; width:min(340px, calc(100vw - 24px)); max-height:70vh; max-height:70dvh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-lg); z-index:95; display:none; }
+    .notif-panel.open{ display:block; }
+    .notif-head{ padding:12px 14px; font-weight:700; border-bottom:1px solid var(--line); }
+    .notif-item{ display:block; width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--line); color:var(--text); padding:12px 14px; cursor:pointer; text-decoration:none; font:inherit; }
+    .notif-item:hover{ background:var(--panel-2); }
+    .notif-item b{ display:block; font-size:14px; }
+    .notif-item span{ display:block; color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .notif-empty{ padding:18px 14px; color:var(--muted); font-size:14px; }
+    .sidebar .btn{ position:relative; }
+    .sidebar .btn.has-unread::after{ content:''; position:absolute; right:12px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--danger); }
+    .typing{ display:none; padding:2px 26px 6px; color:var(--muted); font-size:12.5px; }
+    @media(max-width:400px){ .site-nav .nav-right{ gap:4px; } .site-nav .nav-right .btn{ padding:8px 9px; } .icon-btn{ padding:0 7px; } }
     .side-toggle, .side-backdrop{ display:none; }
     .bubble.show-acts .acts{ display:flex; }
     @media(max-width:760px){
@@ -215,6 +229,7 @@
       .picker{ position:fixed; left:8px; right:8px; bottom:calc(64px + env(safe-area-inset-bottom)); width:auto; max-width:none; height:min(52dvh,340px); }
       .video-pane .video-note{ padding:8px 12px; }
       .reply-bar{ padding:8px 12px; }
+      .typing{ padding:2px 12px 6px; }
       .ai-modal{ left:3vw; right:3vw; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; height:78dvh; max-height:78dvh; resize:none; }
       .ai-input-row input{ font-size:16px; }
     }
@@ -235,12 +250,14 @@
     </div>
 
     <div class="nav-right">
+      <button type="button" id="bellBtn" class="icon-btn bell" aria-label="Notifications">🔔<span id="bellCount" class="bell-count"></span></button>
       <a id="adminLink" href="admin.html" class="btn ghost" style="display:none">👑 Admin</a>
       <button id="loginBtn" class="btn ghost" data-i18n="nav.login">Kirish</button>
       <button id="logoutBtn" class="btn ghost" style="display:none" data-i18n="nav.logout">Chiqish</button>
       <a id="navAvatar" class="nav-avatar" href="profile.html"></a>
     </div>
   </nav>
+  <div class="notif-panel" id="notifPanel"></div>
 
   <div class="app-shell">
     <div class="side-backdrop" id="sideBackdrop"></div>
@@ -269,6 +286,8 @@
       </div>
 
       <div id="chat" class="chat-box"></div>
+
+      <div class="typing" id="typingBar"></div>
 
       <div class="reply-bar" id="replyBar" style="display:none">
         <div class="rb-text"><b id="rbNick"></b><span id="rbText"></span></div>
@@ -369,6 +388,7 @@
       if (unsubMessages) unsubMessages();
       chatEl.innerHTML = '<p class="empty">' + tr('chat.loading') + '</p>';
       lastMessages = null; setReply(null);
+      evalUnread(threadKey()); listenTyping(); setTimeout(refreshPresence, 0);
       unsubMessages = messagesRef().orderBy('time', 'asc').limitToLast(200).onSnapshot(snap => {
         renderMessages(snap.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' }))));
       }, err => {
@@ -465,7 +485,7 @@
         }, extra || {});
         if (replyingTo) payload.replyTo = replyingTo;
         await messagesRef().add(payload);
-        setReply(null); stickBottom = true;
+        setReply(null); stickBottom = true; stopTyping();
         if (currentThread.type === 'dm') {
           await db.collection('dms').doc(currentThread.id).set({
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -560,7 +580,7 @@
 
     function showGroup(group) {
       currentThread = { type: 'group', id: group, label: groupLabel(group) };
-      groupTitleEl.textContent = tr('group.prefix') + groupLabel(group);
+      updateHeader();
       clearActive();
       const btn = document.getElementById('btn-group-' + group);
       if (btn) btn.classList.add('active');
@@ -570,7 +590,7 @@
 
     function showDM(dmId, otherNick) {
       currentThread = { type: 'dm', id: dmId, label: otherNick };
-      groupTitleEl.textContent = '👤 ' + otherNick;
+      updateHeader();
       clearActive();
       const btn = document.getElementById('btn-dm-' + dmId);
       if (btn) btn.classList.add('active');
@@ -611,7 +631,7 @@
           const nick = (data.participantNicknames || {})[otherUid] || tr('chat.user');
           dmCache[d.id] = { otherUid: otherUid, otherNick: nick };
           const t = data.updatedAt && data.updatedAt.toMillis ? data.updatedAt.toMillis() : 0;
-          items.push({ id: d.id, nick: nick, t: t });
+          items.push({ id: d.id, nick: nick, t: t, uid: otherUid });
         });
         items.sort((a, b) => b.t - a.t);
         dmListEl.innerHTML = '';
@@ -619,10 +639,12 @@
           const btn = document.createElement('button');
           btn.className = 'btn' + (currentThread.type === 'dm' && currentThread.id === it.id ? ' active' : '');
           btn.id = 'btn-dm-' + it.id;
-          btn.textContent = '👤 ' + it.nick;
+          btn.textContent = '👤 ' + it.nick; btn.dataset.uid = it.uid || ''; btn.dataset.nick = it.nick;
           btn.onclick = () => showDM(it.id, it.nick);
           dmListEl.appendChild(btn);
+          watchLatest('d:' + it.id, db.collection('dms').doc(it.id).collection('messages'));
         });
+        paintUnreadDots(); paintPresence(); clearTimeout(presTimer); presTimer = setTimeout(refreshPresence, 400);
       }, err => console.error('DM ro\'yxatida xato:', err));
     }
 
@@ -672,6 +694,7 @@
         if(loginBtn) loginBtn.style.display = 'inline-flex';
         if(logoutBtn) logoutBtn.style.display = 'none';
         const na = document.getElementById('navAvatar'); if(na) na.style.display = 'none';
+        const bb = document.getElementById('bellBtn'); if(bb) bb.style.display = 'none';
       }
     }
 
@@ -688,6 +711,7 @@
     }
     function paintNav(nick){
       const a = document.getElementById('navAvatar'); if (!a) return;
+      const bb = document.getElementById('bellBtn'); if (bb) bb.style.display = 'inline-flex';
       a.style.display = 'inline-flex'; a.href = 'profile.html?user=' + encodeURIComponent(nick); a.title = nick;
       paintAvatar(a, nick, myPhoto);
     }
@@ -789,6 +813,192 @@
             'gif.bad': "Only Giphy or Tenor links are allowed (direct .gif).", 'gif.loadFail': "Could not load GIFs." }
     });
 
+    // ---------- Bildirishnomalar, onlayn belgisi, "yozmoqda..." ----------
+    const ONLINE_MS = 150000;
+    let seen = {}, presence = {}, onlineCount = null, presTimer = null;
+    const latest = {}, unreadMap = {}, primed = {}, lastNotified = {}, unsubLatest = {};
+    const notifCounts = { orders: 0, help: 0 };
+    const notifPanelEl = document.getElementById('notifPanel');
+    const bellBtn = document.getElementById('bellBtn');
+    const bellCount = document.getElementById('bellCount');
+    const typingBar = document.getElementById('typingBar');
+
+    function threadKey(){ return (currentThread.type === 'dm' ? 'd:' : 'g:') + currentThread.id; }
+    function saveSeen(){ try { localStorage.setItem('ic_seen_' + myUid, JSON.stringify(seen)); } catch (e) {} }
+    function agoText(ms){
+      const m = Math.floor((Date.now() - ms) / 60000);
+      if (m < 1) return tr('pres.seen') + ' ' + tr('pres.justNow');
+      if (m < 60) return tr('pres.seen') + ' ' + m + ' ' + tr('pres.min');
+      if (m < 1440) return tr('pres.seen') + ' ' + Math.floor(m / 60) + ' ' + tr('pres.hr');
+      return tr('pres.seen') + ' ' + Math.floor(m / 1440) + ' ' + tr('pres.day');
+    }
+    function isOnline(uid){ return !!presence[uid] && (Date.now() - presence[uid]) < ONLINE_MS; }
+
+    // --- sarlavha: guruhda onlayn soni, shaxsiyda holat
+    function updateHeader(){
+      if (currentThread.type === 'dm') {
+        const c = dmCache[currentThread.id]; const uid = c && c.otherUid;
+        let st = '';
+        if (uid && isOnline(uid)) st = ' · 🟢 ' + tr('pres.online');
+        else if (uid && presence[uid]) st = ' · ' + agoText(presence[uid]);
+        groupTitleEl.textContent = '👤 ' + currentThread.label + st;
+      } else {
+        groupTitleEl.textContent = tr('group.prefix') + groupLabel(currentThread.id) + (onlineCount > 0 ? ' · 🟢 ' + onlineCount : '');
+      }
+    }
+    function paintPresence(){
+      dmListEl.querySelectorAll('button[data-uid]').forEach(b => { b.textContent = (isOnline(b.dataset.uid) ? '🟢 ' : '👤 ') + b.dataset.nick; });
+      updateHeader();
+    }
+    async function pingPresence(){
+      if (!myUid || document.hidden) return;
+      try { await db.collection('users').doc(myUid).set({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (e) {}
+    }
+    async function refreshPresence(){
+      if (!myUid || document.hidden) return;
+      const uids = Object.keys(dmCache).map(k => dmCache[k].otherUid).filter(Boolean);
+      for (let i = 0; i < uids.length; i += 10) {
+        try {
+          const s = await db.collection('users').where(firebase.firestore.FieldPath.documentId(), 'in', uids.slice(i, i + 10)).get();
+          s.forEach(d => { const ls = d.data().lastSeen; presence[d.id] = ls && ls.toMillis ? ls.toMillis() : 0; });
+        } catch (e) {}
+      }
+      if (currentThread.type === 'group') {
+        try {
+          const s = await db.collection('users').where('lastSeen', '>', firebase.firestore.Timestamp.fromMillis(Date.now() - ONLINE_MS)).get();
+          onlineCount = s.size;
+        } catch (e) { onlineCount = null; }
+      }
+      paintPresence();
+    }
+
+    // --- o'qilmagan xabarlar
+    function watchLatest(key, ref){
+      if (unsubLatest[key]) return;
+      unsubLatest[key] = ref.orderBy('time', 'desc').limit(1).onSnapshot(snap => {
+        const d = snap.docs[0]; if (!d) { primed[key] = true; return; }
+        const m = d.data({ serverTimestamps: 'estimate' });
+        latest[key] = { ms: m.time && m.time.toMillis ? m.time.toMillis() : Date.now(), uid: m.senderUid, nick: m.senderNickname || '', text: msgPreview(m) };
+        evalUnread(key);
+      }, () => {});
+    }
+    function evalUnread(key){
+      const l = latest[key]; if (!l || !myUid) return;
+      if (seen[key] == null) { seen[key] = l.ms; saveSeen(); }   // birinchi marta: eski tarixni o'qilmagan hisoblamaymiz
+      if ((threadKey() === key && !document.hidden) || l.uid === myUid) { if (l.ms > seen[key]) { seen[key] = l.ms; saveSeen(); } }
+      unreadMap[key] = l.ms > seen[key];
+      if (!primed[key]) { primed[key] = true; lastNotified[key] = l.ms; }
+      else if (unreadMap[key] && l.ms > (lastNotified[key] || 0)) { lastNotified[key] = l.ms; systemNotify(key, l); }
+      renderNotifUI();
+    }
+    function systemNotify(key, l){
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (!document.hidden && threadKey() === key) return;
+      const isG = key.indexOf('g:') === 0, id = key.slice(2);
+      const title = isG ? groupLabel(id) : ((dmCache[id] && dmCache[id].otherNick) || tr('chat.user'));
+      try { const n = new Notification(title, { body: (l.nick ? l.nick + ': ' : '') + l.text, icon: 'logo.png', tag: key }); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
+    }
+    function notifItems(){
+      const items = [];
+      Object.keys(unreadMap).forEach(key => {
+        const l = latest[key]; if (!unreadMap[key] || !l) return;
+        const isG = key.indexOf('g:') === 0, id = key.slice(2);
+        const nick = isG ? '' : ((dmCache[id] && dmCache[id].otherNick) || tr('chat.user'));
+        items.push({ ms: l.ms, title: isG ? '💬 ' + groupLabel(id) : '👤 ' + nick, text: (l.nick ? l.nick + ': ' : '') + l.text,
+                     go: () => { isG ? showGroup(id) : showDM(id, nick); } });
+      });
+      items.sort((a, b) => b.ms - a.ms);
+      if (notifCounts.orders > 0) items.push({ title: '🛒 ' + tr('notif.orders'), text: String(notifCounts.orders), href: 'orders.html' });
+      if (notifCounts.help > 0) items.push({ title: '🛟 ' + tr('notif.help'), text: String(notifCounts.help), href: 'help.html' });
+      return items;
+    }
+    function paintUnreadDots(){
+      document.querySelectorAll('#groupList button, #dmList button').forEach(b => {
+        const m = /^btn-(group|dm)-(.+)$/.exec(b.id || ''); if (!m) return;
+        b.classList.toggle('has-unread', !!unreadMap[(m[1] === 'group' ? 'g:' : 'd:') + m[2]]);
+      });
+    }
+    function renderNotifUI(){
+      const items = notifItems();
+      bellCount.textContent = items.length; bellCount.style.display = items.length ? 'inline-flex' : 'none';
+      document.title = (items.length ? '(' + items.length + ') ' : '') + tr('doc.title');
+      paintUnreadDots();
+      if (!notifPanelEl.classList.contains('open')) return;
+      notifPanelEl.innerHTML = '';
+      const head = document.createElement('div'); head.className = 'notif-head'; head.textContent = '🔔 ' + tr('notif.title'); notifPanelEl.appendChild(head);
+      if ('Notification' in window && Notification.permission === 'default') {
+        const en = document.createElement('button'); en.className = 'notif-item'; en.type = 'button';
+        const b = document.createElement('b'); b.textContent = tr('notif.enable'); en.appendChild(b);
+        en.onclick = () => Notification.requestPermission().then(renderNotifUI); notifPanelEl.appendChild(en);
+      }
+      if (!items.length) { const e = document.createElement('div'); e.className = 'notif-empty'; e.textContent = tr('notif.none'); notifPanelEl.appendChild(e); return; }
+      items.forEach(it => {
+        const el = document.createElement(it.href ? 'a' : 'button'); el.className = 'notif-item';
+        if (it.href) el.href = it.href; else { el.type = 'button'; el.onclick = () => { notifPanelEl.classList.remove('open'); it.go(); toggleSide(false); }; }
+        const b = document.createElement('b'); b.textContent = it.title; const s = document.createElement('span'); s.textContent = it.text;
+        el.append(b, s); notifPanelEl.appendChild(el);
+      });
+    }
+    bellBtn.addEventListener('click', e => { e.stopPropagation(); notifPanelEl.classList.toggle('open'); renderNotifUI(); });
+    document.addEventListener('click', e => { if (!notifPanelEl.contains(e.target) && !bellBtn.contains(e.target)) notifPanelEl.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') notifPanelEl.classList.remove('open'); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { evalUnread(threadKey()); pingPresence(); refreshPresence(); } });
+
+    // --- "yozmoqda..."
+    let typingUnsub = null, typingState = {}, typingPrimed = false, lastTypingSent = 0;
+    function typingRef(){ return db.collection(currentThread.type === 'dm' ? 'dms' : 'groups').doc(currentThread.id).collection('typing'); }
+    function listenTyping(){
+      if (typingUnsub) typingUnsub();
+      typingState = {}; typingPrimed = false; renderTyping();
+      typingUnsub = typingRef().onSnapshot(snap => {
+        snap.forEach(d => {
+          if (d.id === myUid) return;
+          const x = d.data({ serverTimestamps: 'estimate' }); const at = x.at && x.at.toMillis ? x.at.toMillis() : 0;
+          const prev = typingState[d.id];
+          if (!prev || prev.at !== at) typingState[d.id] = { nick: x.nickname || '', at: at, rx: typingPrimed ? Date.now() : 0 };
+        });
+        typingPrimed = true; renderTyping();
+      }, () => {});
+    }
+    function renderTyping(){
+      const now = Date.now();
+      const names = Object.keys(typingState).filter(u => now - typingState[u].rx < 6000).map(u => typingState[u].nick).filter(Boolean);
+      let txt = '';
+      if (names.length === 1) txt = names[0] + ' ' + tr('typing.one');
+      else if (names.length === 2) txt = names.join(', ') + ' ' + tr('typing.many');
+      else if (names.length > 2) txt = names.length + ' ' + tr('typing.people');
+      const near = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 160;
+      typingBar.textContent = txt; typingBar.style.display = txt ? 'block' : 'none';
+      if (near) chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    function stopTyping(){ lastTypingSent = 0; try { typingRef().doc(myUid).delete().catch(() => {}); } catch (e) {} }
+    inputEl.addEventListener('input', () => {
+      if (!myUid) return;
+      if (!inputEl.value.trim()) { if (lastTypingSent) stopTyping(); return; }
+      const now = Date.now(); if (now - lastTypingSent < 3000) return;
+      lastTypingSent = now;
+      try { typingRef().doc(myUid).set({ nickname: username, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); } catch (e) {}
+    });
+    setInterval(renderTyping, 1000);
+
+    function initNotifications(field){
+      try { seen = JSON.parse(localStorage.getItem('ic_seen_' + myUid) || '{}') || {}; } catch (e) { seen = {}; }
+      watchLatest('g:main', db.collection('groups').doc('main').collection('messages'));
+      if (field && FIELDS.indexOf(field) !== -1) watchLatest('g:' + field, db.collection('groups').doc(field).collection('messages'));
+      pingPresence(); setInterval(pingPresence, 60000); setInterval(refreshPresence, 60000);
+    }
+
+    IC.extend({
+      uz: { 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
+            'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
+            'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
+            'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
+      en: { 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
+            'notif.orders': "New orders", 'notif.help': "New reply from Help center",
+            'pres.online': "online", 'pres.seen': "last seen", 'pres.justNow': "just now", 'pres.min': "min ago", 'pres.hr': "h ago", 'pres.day': "d ago",
+            'typing.one': "is typing...", 'typing.many': "are typing...", 'typing.people': "people are typing..." }
+    });
+
     // ---------- Telefon: yon panel (👥) va xabarni bosib o'chirish ----------
     const sidebarEl = document.querySelector('.sidebar');
     const backdropEl = document.getElementById('sideBackdrop');
@@ -811,7 +1021,7 @@
       renderSidebar(currentField);
       if (currentThread.type === 'group') {
         currentThread.label = groupLabel(currentThread.id);
-        groupTitleEl.textContent = tr('group.prefix') + currentThread.label;
+        updateHeader(); paintUnreadDots(); paintPresence();
         const b = document.getElementById('btn-group-' + currentThread.id);
         if (b) b.classList.add('active');
       }
@@ -838,6 +1048,7 @@
         isAdmin = (data.role === 'admin');
         localStorage.setItem('chat_username', username);
         myPhoto = data.photo || '';
+        initNotifications(data.field);
         updateAuthButtons(username);
         currentField = data.field;
         renderSidebar(data.field);
@@ -852,6 +1063,7 @@
           const badge = document.getElementById('helpBadge');
           if(!badge) return;
           const unread = snap.exists ? (snap.data().unreadForUser || 0) : 0;
+          notifCounts.help = unread; renderNotifUI();
           if(unread > 0){ badge.textContent = unread; badge.style.display = 'inline-block'; }
           else { badge.style.display = 'none'; }
         });
@@ -861,6 +1073,7 @@
           const badge = document.getElementById('orderBadge');
           if(!badge) return;
           let n = 0; snap.forEach(d=>{ if((d.data().status||'new')==='new') n++; });
+          notifCounts.orders = n; renderNotifUI();
           if(n > 0){ badge.textContent = n; badge.style.display = 'inline-block'; }
           else { badge.style.display = 'none'; }
         }, ()=>{});
