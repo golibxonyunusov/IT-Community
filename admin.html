@@ -8,7 +8,47 @@
   <title>Admin panel — IT-Community</title>
   <style>
     body{ display:flex; flex-direction:column; height:100vh; overflow:hidden; }
-    .app-shell{ flex:1; display:flex; min-height:0; }
+    .app-shell{ flex:1; display:flex; flex-direction:column; min-height:0; }
+    .tabs{ display:flex; gap:6px; padding:10px 16px 0; border-bottom:1px solid var(--line); overflow-x:auto; flex:none; }
+    .tabs button{ background:none; border:none; color:var(--muted); font:600 14px 'Inter',sans-serif; padding:10px 14px; cursor:pointer; white-space:nowrap; border-bottom:2px solid transparent; }
+    .tabs button.on{ color:var(--gold); border-bottom-color:var(--gold); }
+    .tabs .badge{ background:var(--danger); color:#fff; border-radius:999px; font-size:11px; font-weight:700; padding:1px 7px; margin-left:6px; }
+    .panel{ flex:1; min-height:0; overflow-y:auto; padding:20px 24px 40px; }
+    .panel.support-wrap{ padding:0; overflow:hidden; }
+    .cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:22px; }
+    .stat{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; }
+    .stat .n{ font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; color:var(--gold); }
+    .stat .l{ color:var(--muted); font-size:12.5px; margin-top:2px; }
+    .panel h3{ font-size:15px; margin:24px 0 10px; }
+    .bar-row{ display:grid; grid-template-columns:140px 1fr 44px; gap:10px; align-items:center; margin:7px 0; font-size:13.5px; }
+    .bar{ height:10px; background:var(--panel-2); border-radius:999px; overflow:hidden; }
+    .bar i{ display:block; height:100%; background:var(--gold); border-radius:999px; }
+    .warn{ background:rgba(255,107,107,0.12); border:1px solid rgba(255,107,107,0.4); color:var(--danger-ink); padding:10px 14px; border-radius:10px; font-size:13px; margin-bottom:16px; }
+    .u-tools{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+    .u-tools input, .u-tools select{ padding:11px 13px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; outline:none; }
+    .u-tools input{ flex:1; min-width:180px; }
+    .u-tools input:focus{ border-color:var(--gold); }
+    .muted{ color:var(--muted); font-size:13px; }
+    .u-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+    .u-row.blocked{ border-color:rgba(255,107,107,0.5); }
+    .u-main{ min-width:0; }
+    .u-nick{ font-weight:700; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .u-meta{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:5px; font-size:12px; color:var(--muted); }
+    .u-acts{ display:flex; gap:8px; flex:none; }
+    .u-acts .btn{ padding:8px 12px; font-size:13px; }
+    .btn.danger{ background:transparent; color:var(--danger); border:1px solid rgba(255,107,107,0.5); }
+    .btn.danger:hover{ background:rgba(255,107,107,0.12); }
+    @media(max-width:760px){
+      .panel{ padding:14px 12px 40px; }
+      .panel.support-wrap{ flex-direction:column; }
+      .req-list{ width:auto; max-height:34vh; border-right:none; border-bottom:1px solid var(--line); }
+      .thread-head, .thread-messages, .thread-input{ padding-left:14px; padding-right:14px; }
+      .t-msg{ max-width:86%; }
+      .thread-input input{ font-size:16px; }
+      .bar-row{ grid-template-columns:110px 1fr 38px; }
+      .u-row{ flex-direction:column; align-items:stretch; }
+      .u-acts .btn{ flex:1; }
+    }
 
     .req-list{
       width:300px; flex-shrink:0;
@@ -89,10 +129,21 @@
 
     function renderShell(){
       appShell.innerHTML = `
-        <div class="req-list" id="reqList"></div>
-        <div class="thread" id="thread">
-          <div class="empty-state">Chapdan bir so'rovni tanlang</div>
+        <div class="tabs" id="tabs">
+          <button type="button" data-tab="stats" class="on">📊 Statistika</button>
+          <button type="button" data-tab="users">👥 Foydalanuvchilar</button>
+          <button type="button" data-tab="support">🛟 Yordam<span class="badge" id="supBadge" style="display:none"></span></button>
+        </div>
+        <div class="panel" id="panel-stats"></div>
+        <div class="panel" id="panel-users" style="display:none"></div>
+        <div class="panel support-wrap" id="panel-support" style="display:none">
+          <div class="req-list" id="reqList"></div>
+          <div class="thread" id="thread">
+            <div class="empty-state">Chapdan bir so'rovni tanlang</div>
+          </div>
         </div>`;
+      document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+      showTab('stats');
     }
 
     function renderGateDenied(){
@@ -102,12 +153,15 @@
       appShell.innerHTML = `<div class="gate"><h2 style="color:var(--text)">Tizimga kiring</h2><p>Admin panelga kirish uchun avval tizimga kiring.</p></div>`;
     }
 
+    function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function fmtTime(ts){
       if(!ts || !ts.toDate) return '';
       return ts.toDate().toLocaleString();
     }
 
     function renderList(){
+      const tot = Object.values(requestsCache).reduce((s, d) => s + (d.unreadForAdmin || 0), 0);
+      const sb = document.getElementById('supBadge'); if(sb){ sb.textContent = tot; sb.style.display = tot ? 'inline-block' : 'none'; }
       const listEl = document.getElementById('reqList');
       if(!listEl) return;
       const items = Object.entries(requestsCache).sort((a,b)=>{
@@ -121,7 +175,7 @@
         const div = document.createElement('div');
         div.className = 'req-item' + (uid === currentRequestUid ? ' active' : '');
         const unread = data.unreadForAdmin ? `<span class="badge">${data.unreadForAdmin}</span>` : '';
-        div.innerHTML = `${unread}<div class="name">${data.nickname || uid}</div><div class="status ${data.status}">${data.status === 'pending' ? '⏳ Kutmoqda' : data.status === 'active' ? '💬 Faol' : '✔ Yopilgan'}</div>`;
+        div.innerHTML = `${unread}<div class="name">${esc(data.nickname || uid)}</div><div class="status ${esc(data.status)}">${data.status === 'pending' ? '⏳ Kutmoqda' : data.status === 'active' ? '💬 Faol' : '✔ Yopilgan'}</div>`;
         div.onclick = () => openThread(uid);
         listEl.appendChild(div);
       });
@@ -133,14 +187,14 @@
       const data = requestsCache[uid];
       const threadEl = document.getElementById('thread');
       const approveBtn = data.status === 'pending'
-        ? `<button class="btn primary" onclick="window.__adminApprove('${uid}')">Ruxsat berish</button>`
+        ? `<button class="btn primary" onclick="window.__adminApprove('${esc(uid)}')">Ruxsat berish</button>`
         : '';
       const closeBtn = data.status !== 'closed'
-        ? `<button class="btn ghost" onclick="window.__adminClose('${uid}')">Yopish</button>`
+        ? `<button class="btn ghost" onclick="window.__adminClose('${esc(uid)}')">Yopish</button>`
         : '';
       threadEl.innerHTML = `
         <div class="thread-head">
-          <h2>${data.nickname || uid}</h2>
+          <h2>${esc(data.nickname || uid)}</h2>
           <div class="actions">${approveBtn}${closeBtn}</div>
         </div>
         <div class="thread-messages" id="threadMessages"><p style="color:var(--muted);font-size:13px;">Yuklanmoqda...</p></div>
@@ -171,6 +225,134 @@
           });
           msgsEl.scrollTop = msgsEl.scrollHeight;
         });
+    }
+
+
+    // ================= Bo'limlar =================
+    const FIELD_NAMES = { web:'Web dasturchilar', designer:'Dizaynerlar', app:'App dasturchilar', gamer:'Gamerlar', streamer:'Streamerlar', other:'Boshqa dasturchilar' };
+    const ONLINE_MS = 150000;
+    let USERS = [], usersLoaded = false, shownCount = 30, myUid = null;
+
+    function showTab(name){
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+      ['stats','users','support'].forEach(t => { document.getElementById('panel-' + t).style.display = (t === name) ? (t === 'support' ? 'flex' : 'block') : 'none'; });
+      if(name === 'stats') loadStats();
+      if(name === 'users') loadUsersTab();
+    }
+    const tsMs = v => (v && v.toMillis) ? v.toMillis() : 0;
+    async function loadUsers(force){
+      if(usersLoaded && !force) return;
+      const snap = await db.collection('users').limit(1000).get();
+      USERS = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      usersLoaded = true;
+    }
+    function lastSeenText(ms){
+      if(!ms) return 'hech qachon';
+      const diff = Date.now() - ms; if(diff < ONLINE_MS) return '🟢 onlayn';
+      const m = Math.floor(diff / 60000);
+      if(m < 60) return m + ' daq. oldin'; if(m < 1440) return Math.floor(m / 60) + ' soat oldin'; return Math.floor(m / 1440) + ' kun oldin';
+    }
+
+    // ---------- Statistika ----------
+    async function loadStats(){
+      const el = document.getElementById('panel-stats');
+      el.innerHTML = '<p class="muted">Yuklanmoqda...</p>';
+      const warns = [];
+      try { await loadUsers(true); } catch(e){ el.innerHTML = '<div class="warn">Foydalanuvchilarni o\'qib bo\'lmadi: ' + esc(e.code || e.message) + '</div>'; return; }
+      const now = Date.now();
+      const total = USERS.length;
+      const online = USERS.filter(u => now - tsMs(u.lastSeen) < ONLINE_MS).length;
+      const day = USERS.filter(u => now - tsMs(u.lastSeen) < 86400000).length;
+      const fresh = USERS.filter(u => now - tsMs(u.createdAt) < 7 * 86400000).length;
+      const blocked = USERS.filter(u => u.blocked === true).length;
+      const byField = {}; Object.keys(FIELD_NAMES).forEach(k => byField[k] = 0);
+      let noField = 0; USERS.forEach(u => { if(byField[u.field] != null) byField[u.field]++; else noField++; });
+
+      let orders = null, reviews = null, todayByGroup = null;
+      try { const s = await db.collection('orders').get(); orders = { total:s.size, new:0, accepted:0, done:0 }; s.forEach(d => { const st = d.data().status || 'new'; if(orders[st] != null) orders[st]++; }); }
+      catch(e){ warns.push('Buyurtmalar'); }
+      try { const s = await db.collection('reviews').get(); let sum = 0; s.forEach(d => { sum += Number(d.data().rating) || 0; }); reviews = { n:s.size, avg: s.size ? sum / s.size : 0 }; }
+      catch(e){ warns.push('Baholar'); }
+      try {
+        const start = new Date(); start.setHours(0, 0, 0, 0); const t0 = firebase.firestore.Timestamp.fromDate(start);
+        const names = ['main'].concat(Object.keys(FIELD_NAMES)); todayByGroup = {};
+        for(const g of names){ const s = await db.collection('groups').doc(g).collection('messages').where('time', '>=', t0).get(); todayByGroup[g] = s.size; }
+      } catch(e){ warns.push('Guruh xabarlari'); }
+
+      const stat = (n, l) => `<div class="stat"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`;
+      let html = '';
+      if(warns.length) html += `<div class="warn">⚠️ Yuklanmadi: ${esc(warns.join(', '))}. Firestore qoidalarini yangilang (firestore.rules).</div>`;
+      html += `<h3>👥 Foydalanuvchilar</h3><div class="cards">${stat(total >= 1000 ? '1000+' : total, 'A\'zolar')}${stat(online, 'Hozir onlayn')}${stat(day, '24 soatda faol')}${stat(fresh, 'Yangi (7 kun)')}${stat(blocked, 'Bloklangan')}</div>`;
+      const maxF = Math.max(1, ...Object.values(byField));
+      html += `<h3>🧭 Yo'nalishlar bo'yicha</h3>` + Object.keys(FIELD_NAMES).map(k => `<div class="bar-row"><span>${esc(FIELD_NAMES[k])}</span><div class="bar"><i style="width:${Math.round(byField[k] / maxF * 100)}%"></i></div><b>${byField[k]}</b></div>`).join('')
+            + (noField ? `<div class="muted" style="margin-top:6px">Yo'nalish tanlamagan: ${noField}</div>` : '');
+      if(orders) html += `<h3>🛒 Buyurtmalar</h3><div class="cards">${stat(orders.total, 'Jami')}${stat(orders.new, 'Yangi')}${stat(orders.accepted, 'Qabul qilingan')}${stat(orders.done, 'Bajarilgan')}</div>`;
+      if(reviews) html += `<h3>⭐ Baholar</h3><div class="cards">${stat(reviews.n ? reviews.avg.toFixed(1) : '—', 'O\'rtacha baho')}${stat(reviews.n, 'Baholar soni')}</div>`;
+      if(todayByGroup){
+        const sum = Object.values(todayByGroup).reduce((a, b) => a + b, 0);
+        html += `<h3>💬 Bugungi guruh xabarlari: ${sum}</h3>` + Object.keys(todayByGroup).map(g => `<div class="bar-row"><span>${esc(g === 'main' ? 'Asosiy guruh' : FIELD_NAMES[g])}</span><div class="bar"><i style="width:${sum ? Math.round(todayByGroup[g] / sum * 100) : 0}%"></i></div><b>${todayByGroup[g]}</b></div>`).join('')
+              + `<div class="muted" style="margin-top:6px">Shaxsiy yozishmalar maxfiy, shuning uchun hisoblanmaydi.</div>`;
+      }
+      html += `<p style="margin-top:20px"><button type="button" class="btn ghost" id="statsReload">🔄 Yangilash</button></p>`;
+      el.innerHTML = html;
+      document.getElementById('statsReload').onclick = loadStats;
+    }
+
+    // ---------- Foydalanuvchilar ----------
+    async function loadUsersTab(){
+      const el = document.getElementById('panel-users');
+      if(!el.dataset.ready){
+        el.dataset.ready = '1';
+        el.innerHTML = `<div class="u-tools"><input id="uSearch" type="search" placeholder="Nickname qidirish..." autocomplete="off">
+          <select id="uFilter"><option value="all">Hammasi</option><option value="online">Onlayn</option><option value="blocked">Bloklangan</option></select>
+          <button type="button" class="btn ghost" id="uReload">🔄</button></div>
+          <div class="muted" id="uCount"></div><div id="uList"></div><p><button type="button" class="btn ghost" id="uMore" style="display:none">Yana ko'rsatish</button></p>`;
+        document.getElementById('uSearch').addEventListener('input', () => { shownCount = 30; renderUsers(); });
+        document.getElementById('uFilter').addEventListener('change', () => { shownCount = 30; renderUsers(); });
+        document.getElementById('uReload').onclick = async () => { await loadUsers(true); renderUsers(); };
+        document.getElementById('uMore').onclick = () => { shownCount += 30; renderUsers(); };
+      }
+      try { await loadUsers(false); renderUsers(); }
+      catch(e){ document.getElementById('uList').innerHTML = '<div class="warn">Yuklab bo\'lmadi: ' + esc(e.code || e.message) + '</div>'; }
+    }
+    function renderUsers(){
+      const term = document.getElementById('uSearch').value.trim().toLowerCase();
+      const filter = document.getElementById('uFilter').value, now = Date.now();
+      let list = USERS.filter(u => (!term || String(u.nicknameLower || u.nickname || '').toLowerCase().indexOf(term) !== -1)
+        && (filter === 'all' || (filter === 'blocked' && u.blocked === true) || (filter === 'online' && now - tsMs(u.lastSeen) < ONLINE_MS)));
+      list.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+      document.getElementById('uCount').textContent = list.length + ' ta foydalanuvchi';
+      const box = document.getElementById('uList'); box.innerHTML = '';
+      list.slice(0, shownCount).forEach(u => {
+        const isAdm = u.role === 'admin', isMe = u.id === myUid, isBlocked = u.blocked === true;
+        const row = document.createElement('div'); row.className = 'u-row' + (isBlocked ? ' blocked' : '');
+        const joined = tsMs(u.createdAt) ? new Date(tsMs(u.createdAt)).toLocaleDateString() : '—';
+        row.innerHTML = `<div class="u-main"><div class="u-nick">${esc(u.nickname || u.id)}</div>
+          <div class="u-meta">${isAdm ? '<span class="tag">👑 Admin</span>' : ''}${isBlocked ? '<span class="tag" style="background:rgba(255,107,107,0.15);color:var(--danger-ink)">⛔ Bloklangan</span>' : ''}${u.field ? `<span class="tag mint">${esc(FIELD_NAMES[u.field] || u.field)}</span>` : ''}
+          <span>📅 ${esc(joined)}</span><span>${esc(lastSeenText(tsMs(u.lastSeen)))}</span></div>
+          ${isBlocked && u.blockedReason ? `<div class="muted" style="margin-top:5px">Sabab: ${esc(u.blockedReason)}</div>` : ''}</div><div class="u-acts"></div>`;
+        const acts = row.querySelector('.u-acts');
+        const prof = document.createElement('a'); prof.className = 'btn ghost'; prof.textContent = 'Profil'; prof.href = 'profile.html?user=' + encodeURIComponent(u.nickname || ''); acts.appendChild(prof);
+        if(!isAdm && !isMe){
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (isBlocked ? 'ghost' : 'danger');
+          b.textContent = isBlocked ? 'Blokdan chiqarish' : 'Bloklash'; b.onclick = () => setBlocked(u, !isBlocked); acts.appendChild(b);
+        }
+        box.appendChild(row);
+      });
+      document.getElementById('uMore').style.display = list.length > shownCount ? 'inline-flex' : 'none';
+    }
+    async function setBlocked(u, block){
+      const nick = u.nickname || u.id; let reason = '';
+      if(block){ reason = prompt('"' + nick + '" ni bloklash sababi (ixtiyoriy):', ''); if(reason === null) return; reason = reason.trim().slice(0, 200); }
+      else if(!confirm('"' + nick + '" blokdan chiqarilsinmi?')) return;
+      const FV = firebase.firestore.FieldValue;
+      try{
+        await db.collection('users').doc(u.id).update(block
+          ? { blocked: true, blockedReason: reason, blockedAt: FV.serverTimestamp() }
+          : { blocked: false, blockedReason: '', blockedAt: FV.delete() });
+        u.blocked = block; u.blockedReason = block ? reason : '';
+        renderUsers();
+      }catch(e){ alert('Xatolik: ' + (e.code || e.message)); }
     }
 
     window.__adminApprove = async function(uid){
@@ -217,6 +399,7 @@
         const doc = await db.collection('users').doc(user.uid).get();
         if(!doc.exists || doc.data().role !== 'admin'){ renderGateDenied(); return; }
       }catch(e){ renderGateDenied(); return; }
+      myUid = user.uid;
       renderShell();
       listenAllRequests();
     });

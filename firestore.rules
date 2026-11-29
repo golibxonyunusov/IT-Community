@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- Yordamchi funksiyalar ----------
     function signedIn() {
       return request.auth != null;
     }
@@ -9,16 +10,36 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
     function isAdmin() {
-      return signedIn() && userDoc().role == 'admin';
+      return signedIn() && userDoc().get('role', '') == 'admin';
+    }
+    // Admin bloklagan foydalanuvchi yoza olmaydi
+    function notBlocked() {
+      return signedIn() && userDoc().get('blocked', false) != true;
     }
 
-    // Foydalanuvchi profillari
+    // ---------- Foydalanuvchi profillari ----------
     match /users/{userId} {
-      allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == userId;
+      // Ochiq: mehmonlar ham sohadagi odamlar ro'yxatini (auth.html) ko'ra olishi uchun
+      allow read: if true;
+
+      // Hisob yaratishda o'zini admin yoki bloklangan qilib yaratib bo'lmaydi
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.get('role', 'user') != 'admin'
+        && request.resource.data.get('blocked', false) != true;
+
+      // Egasi o'z profilini o'zgartiradi, LEKIN role va blok maydonlariga tega olmaydi
+      // (aks holda har kim o'zini admin qilib qo'yishi mumkin edi!)
+      allow update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.get('role', null) == resource.data.get('role', null)
+        && request.resource.data.get('blocked', false) == resource.data.get('blocked', false)
+        && request.resource.data.get('blockedReason', '') == resource.data.get('blockedReason', '');
+
+      // Admin faqat bloklash maydonlarini o'zgartira oladi
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked', 'blockedReason', 'blockedAt']);
     }
 
-    // Admin bilan yordam chati
+    // ---------- Admin bilan yordam chati ----------
     match /support/{uid} {
       allow read, write: if signedIn() && (request.auth.uid == uid || isAdmin());
       match /messages/{msgId} {
@@ -26,29 +47,106 @@ service cloud.firestore {
       }
     }
 
-    // Guruh chatlari: "main" hamma uchun, soha guruhi faqat shu sohadagilar (va admin) uchun
-    match /groups/{groupId}/messages/{msgId} {
-      allow read: if signedIn() && (groupId == 'main' || isAdmin() || userDoc().field == groupId);
-      allow create: if signedIn()
-        && request.resource.data.senderUid == request.auth.uid
-        && (groupId == 'main' || isAdmin() || userDoc().field == groupId);
-      allow delete: if signedIn() && (resource.data.senderUid == request.auth.uid || isAdmin());
-    }
-
-    // Shaxsiy yozishmalar (People): faqat ikki ishtirokchi ko'radi
-    match /dms/{dmId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.participants;
-      allow create: if signedIn() && request.auth.uid in request.resource.data.participants;
-      allow update: if signedIn() && request.auth.uid in resource.data.participants;
+    // ---------- Guruh chatlari ----------
+    // "main" hamma uchun, soha guruhi faqat shu sohadagilar (va admin) uchun
+    match /groups/{groupId} {
+      function inGroup() {
+        return groupId == 'main' || isAdmin() || userDoc().get('field', '') == groupId;
+      }
 
       match /messages/{msgId} {
-        allow read: if signedIn()
-          && request.auth.uid in get(/databases/$(database)/documents/dms/$(dmId)).data.participants;
-        allow create: if signedIn()
+        allow read: if signedIn() && inGroup();
+        allow create: if notBlocked()
           && request.resource.data.senderUid == request.auth.uid
+          && inGroup();
+        // Reaksiya: faqat 'reactions' maydoni o'zgaradi
+        allow update: if notBlocked() && inGroup()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+        allow delete: if signedIn() && (resource.data.senderUid == request.auth.uid || isAdmin());
+      }
+
+      // "yozmoqda..." belgisi: har kim faqat o'z hujjatini yozadi
+      match /typing/{uid} {
+        allow read: if signedIn() && inGroup();
+        allow write: if notBlocked() && request.auth.uid == uid && inGroup();
+      }
+    }
+
+    // ---------- Shaxsiy yozishmalar: faqat ikki ishtirokchi ----------
+    match /dms/{dmId} {
+      function isMember() {
+        return signedIn()
           && request.auth.uid in get(/databases/$(database)/documents/dms/$(dmId)).data.participants;
+      }
+
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow create: if notBlocked() && request.auth.uid in request.resource.data.participants;
+      allow update: if notBlocked() && request.auth.uid in resource.data.participants;
+
+      match /messages/{msgId} {
+        allow read: if isMember();
+        allow create: if notBlocked()
+          && request.resource.data.senderUid == request.auth.uid
+          && isMember();
+        allow update: if notBlocked() && isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
         allow delete: if signedIn() && resource.data.senderUid == request.auth.uid;
       }
+
+      match /typing/{uid} {
+        allow read: if isMember();
+        allow write: if notBlocked() && request.auth.uid == uid && isMember();
+      }
+    }
+
+    // ---------- Buyurtmalar ----------
+    match /orders/{orderId} {
+      // Hamma (mehmon ham) buyurtma yubora oladi, lekin faqat shu shakldagi hujjatni
+      allow create: if request.resource.data.keys().hasOnly(
+            ['toUid','toNickname','field','fromName','contact','text','status','createdAt'])
+        && request.resource.data.status == 'new'
+        && request.resource.data.toUid is string
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+        && request.resource.data.contact is string && request.resource.data.contact.size() <= 60
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 10 && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time;
+
+      // Buyurtma ID si tasodifiy va yashirin: ID ni bilgan (buyurtmachi) bitta buyurtmani ko'radi (order.html)
+      allow get: if true;
+      // Ro'yxat: qabul qiluvchiga va adminga (statistika uchun)
+      allow list: if signedIn() && (resource.data.toUid == request.auth.uid || isAdmin());
+
+      allow update: if signedIn() && resource.data.toUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+    }
+
+    // ---------- Baholar (hujjat ID si = buyurtma ID si: har buyurtmaga bitta baho) ----------
+    match /reviews/{orderId} {
+      allow read: if true;
+      allow create: if exists(/databases/$(database)/documents/orders/$(orderId))
+        && get(/databases/$(database)/documents/orders/$(orderId)).data.status == 'done'
+        && request.resource.data.keys().hasOnly(['toUid','fromName','rating','text','createdAt'])
+        && request.resource.data.toUid == get(/databases/$(database)/documents/orders/$(orderId)).data.toUid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Ishlar (portfolio) ----------
+    // DIQQAT: bu blok myworks.html kodiga qarab yozilgan. Sizda eski firestore.rules.portfolio.txt
+    // bo'lsa, u bilan solishtiring; farq bo'lsa, o'zingizniki ma'qul bo'lsa o'shani qoldiring.
+    match /portfolio/{workId} {
+      allow read: if true;
+      allow create: if notBlocked()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.get('image', '').size() <= 400000;
+      allow delete: if signedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
     }
   }
 }

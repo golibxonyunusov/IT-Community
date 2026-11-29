@@ -199,6 +199,9 @@
     .notif-empty{ padding:18px 14px; color:var(--muted); font-size:14px; }
     .sidebar .btn{ position:relative; }
     .sidebar .btn.has-unread::after{ content:''; position:absolute; right:12px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--danger); }
+    .block-bar{ display:none; padding:12px 26px; background:rgba(255,107,107,0.12); border-top:1px solid rgba(255,107,107,0.4); color:var(--danger-ink); font-size:14px; line-height:1.5; }
+    body.is-blocked .block-bar{ display:block; }
+    body.is-blocked #inputArea, body.is-blocked #replyBar, body.is-blocked .acts{ display:none !important; }
     .typing{ display:none; padding:2px 26px 6px; color:var(--muted); font-size:12.5px; }
     @media(max-width:400px){ .site-nav .nav-right{ gap:4px; } .site-nav .nav-right .btn{ padding:8px 9px; } .icon-btn{ padding:0 7px; } }
     .side-toggle, .side-backdrop{ display:none; }
@@ -230,6 +233,7 @@
       .video-pane .video-note{ padding:8px 12px; }
       .reply-bar{ padding:8px 12px; }
       .typing{ padding:2px 12px 6px; }
+      .block-bar{ padding:12px; }
       .ai-modal{ left:3vw; right:3vw; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; height:78dvh; max-height:78dvh; resize:none; }
       .ai-input-row input{ font-size:16px; }
     }
@@ -287,6 +291,7 @@
 
       <div id="chat" class="chat-box"></div>
 
+      <div class="block-bar" id="blockBar"></div>
       <div class="typing" id="typingBar"></div>
 
       <div class="reply-bar" id="replyBar" style="display:none">
@@ -981,7 +986,14 @@
     });
     setInterval(renderTyping, 1000);
 
+    // Admin bloklagan bo'lsa: yozish yopiladi, sabab ko'rsatiladi (haqiqiy cheklov Firestore qoidalarida)
+    function applyBlock(d){
+      const blocked = !!(d && d.blocked === true);
+      document.body.classList.toggle('is-blocked', blocked);
+      document.getElementById('blockBar').textContent = blocked ? tr('blocked.msg') + (d.blockedReason ? ' ' + tr('blocked.reason') + ' ' + d.blockedReason : '') : '';
+    }
     function initNotifications(field){
+      db.collection('users').doc(myUid).onSnapshot(s => applyBlock(s.exists ? s.data() : {}), () => {});
       try { seen = JSON.parse(localStorage.getItem('ic_seen_' + myUid) || '{}') || {}; } catch (e) { seen = {}; }
       watchLatest('g:main', db.collection('groups').doc('main').collection('messages'));
       if (field && FIELDS.indexOf(field) !== -1) watchLatest('g:' + field, db.collection('groups').doc(field).collection('messages'));
@@ -989,11 +1001,11 @@
     }
 
     IC.extend({
-      uz: { 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
+      uz: { 'blocked.msg': "Hisobingiz bloklangan — xabar yubora olmaysiz.", 'blocked.reason': "Sabab:", 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
             'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
             'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
             'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
-      en: { 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
+      en: { 'blocked.msg': "Your account is blocked — you can't send messages.", 'blocked.reason': "Reason:", 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
             'notif.orders': "New orders", 'notif.help': "New reply from Help center",
             'pres.online': "online", 'pres.seen': "last seen", 'pres.justNow': "just now", 'pres.min': "min ago", 'pres.hr': "h ago", 'pres.day': "d ago",
             'typing.one': "is typing...", 'typing.many': "are typing...", 'typing.people': "people are typing..." }
