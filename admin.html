@@ -318,7 +318,7 @@
     function renderUsers(){
       const term = document.getElementById('uSearch').value.trim().toLowerCase();
       const filter = document.getElementById('uFilter').value, now = Date.now();
-      let list = USERS.filter(u => (!term || String(u.nicknameLower || u.nickname || '').toLowerCase().indexOf(term) !== -1)
+      let list = USERS.filter(u => (!term || (String(u.nicknameLower || u.nickname || '') + ' ' + String(u.displayName || '')).toLowerCase().indexOf(term) !== -1)
         && (filter === 'all' || (filter === 'blocked' && u.blocked === true) || (filter === 'online' && now - tsMs(u.lastSeen) < ONLINE_MS)));
       list.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
       document.getElementById('uCount').textContent = list.length + ' ta foydalanuvchi';
@@ -327,7 +327,7 @@
         const isAdm = u.role === 'admin', isMe = u.id === myUid, isBlocked = u.blocked === true;
         const row = document.createElement('div'); row.className = 'u-row' + (isBlocked ? ' blocked' : '');
         const joined = tsMs(u.createdAt) ? new Date(tsMs(u.createdAt)).toLocaleDateString() : '—';
-        row.innerHTML = `<div class="u-main"><div class="u-nick">${esc(u.nickname || u.id)}</div>
+        row.innerHTML = `<div class="u-main"><div class="u-nick">${esc(u.displayName ? u.displayName + ' (@' + (u.nickname || '') + ')' : '@' + (u.nickname || u.id))}</div>
           <div class="u-meta">${isAdm ? '<span class="tag">👑 Admin</span>' : ''}${isBlocked ? '<span class="tag" style="background:rgba(255,107,107,0.15);color:var(--danger-ink)">⛔ Bloklangan</span>' : ''}${u.field ? `<span class="tag mint">${esc(FIELD_NAMES[u.field] || u.field)}</span>` : ''}
           <span>📅 ${esc(joined)}</span><span>${esc(lastSeenText(tsMs(u.lastSeen)))}</span></div>
           ${isBlocked && u.blockedReason ? `<div class="muted" style="margin-top:5px">Sabab: ${esc(u.blockedReason)}</div>` : ''}</div><div class="u-acts"></div>`;

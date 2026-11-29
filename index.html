@@ -217,6 +217,8 @@
     body.is-blocked #inputArea, body.is-blocked #replyBar, body.is-blocked .acts{ display:none !important; }
     .typing{ display:none; padding:2px 26px 6px; color:var(--muted); font-size:12.5px; }
     @media(max-width:400px){ .site-nav .nav-right{ gap:4px; } .site-nav .nav-right .btn{ padding:8px 9px; } .icon-btn{ padding:0 7px; } }
+    .pg-tools{ display:none; gap:6px; flex:none; }
+    .pg-tools .btn{ padding:7px 11px; font-size:12.5px; }
     .side-toggle, .side-backdrop{ display:none; }
     .bubble.show-acts .acts{ display:flex; }
     @media(max-width:760px){
@@ -228,6 +230,8 @@
       .sidebar.open{ transform:none; }
       .side-backdrop.show{ display:block; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:85; }
       .side-toggle{ display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:none; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:18px; cursor:pointer; }
+      .pg-tools{ flex:1 1 100%; }
+      .pg-tools .btn{ flex:1; }
       .group-title{ padding:10px 12px; flex-wrap:wrap; gap:8px; justify-content:flex-start; }
       .group-title .name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
       .group-title .mode-toggle{ flex:1 1 100%; display:flex; gap:8px; }
@@ -296,6 +300,7 @@
       <div class="group-title">
         <button type="button" class="side-toggle" id="sideToggle" aria-label="Chats">👥</button>
         <span class="name" id="groupTitle">Guruh: Asosiy</span>
+        <span class="pg-tools" id="pgTools"><button type="button" class="btn ghost" id="pgInvite"></button><button type="button" class="btn ghost" id="pgLeave"></button></span>
         <div class="mode-toggle">
           <button id="modeChatBtn" class="btn primary" onclick="setMode('chat')" data-i18n="mode.chat">💬 Matnli chat</button>
           <button id="modeVideoBtn" class="btn ghost" onclick="setMode('video')" data-i18n="mode.video">🎥 Video chat</button>
@@ -356,6 +361,9 @@
     let myUid = null;
     let myPhoto = '';
     let isAdmin = false;
+    let myDisplay = '';              // profilda yozilgan ko'rinadigan ism (ixtiyoriy)
+    let privateGroups = {};          // id -> { name, ownerUid, members[] }
+    let unsubPrivate = null, pendingOpen = null;
     let unsubMessages = null;
     let unsubDMs = null;
     let dmCache = {}; // dmId -> { otherUid, otherNick }
@@ -375,7 +383,7 @@
     // Foydalanuvchi nomi Firebase orqali aniqlanadi (pastdagi auth guard'ga qarang)
     let username = null;
 
-    function groupLabel(id){ return id === 'main' ? tr('group.main') : (FIELDS.indexOf(id) !== -1 ? fieldLabel(id) : id); }
+    function groupLabel(id){ if (privateGroups[id]) return '🔒 ' + privateGroups[id].name; return id === 'main' ? tr('group.main') : (FIELDS.indexOf(id) !== -1 ? fieldLabel(id) : id); }
 
     function clearActive(){
       document.querySelectorAll('.group-list .btn').forEach(b => b.classList.remove('active'));
@@ -384,9 +392,9 @@
     function renderSidebar(field){
       groupListEl.innerHTML = '';
       const groups = [{ id: 'main', label: tr('group.mainBtn') }];
-      if (field && FIELDS.indexOf(field) !== -1) {
-        groups.push({ id: field, label: '💼 ' + fieldLabel(field) });
-      }
+      // Admin hamma soha guruhlarini ko'radi; oddiy foydalanuvchi faqat o'zinikini
+      (isAdmin ? FIELDS : (field && FIELDS.indexOf(field) !== -1 ? [field] : [])).forEach(f => groups.push({ id: f, label: '💼 ' + fieldLabel(f) }));
+      Object.keys(privateGroups).sort((a, b) => privateGroups[a].name.localeCompare(privateGroups[b].name)).forEach(id => groups.push({ id: id, label: '🔒 ' + privateGroups[id].name }));
       groups.forEach(g => {
         const btn = document.createElement('button');
         btn.className = 'btn';
@@ -395,7 +403,65 @@
         btn.onclick = () => showGroup(g.id);
         groupListEl.appendChild(btn);
       });
+      const nb = document.createElement('button'); nb.className = 'btn ghost'; nb.id = 'btn-new-group'; nb.textContent = tr('pg.new'); nb.onclick = createGroup;
+      groupListEl.appendChild(nb);
+      if (currentThread.type === 'group') { const cur = document.getElementById('btn-group-' + currentThread.id); if (cur) cur.classList.add('active'); }
+      paintUnreadDots();
     }
+
+    function inviteLink(id){ return location.href.split('?')[0].split('#')[0] + '?join=' + id; }
+    async function copyToClipboard(text){
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove(); return ok; }
+    }
+    async function createGroup(){
+      const raw = prompt(tr('pg.namePrompt'), ''); if (raw === null) return;
+      const name = raw.trim().replace(/[<>]/g, '').slice(0, 40);
+      if (name.length < 2) return;
+      try {
+        const ref = await db.collection('groups').add({ private: true, name: name, ownerUid: myUid, members: [myUid], createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        pendingOpen = ref.id; openPendingGroup(true);
+      } catch (e) { alert(tr('pg.createFail') + (e.code || e.message)); }
+    }
+    function openPendingGroup(showInvite){
+      if (!pendingOpen || !privateGroups[pendingOpen]) return;
+      const id = pendingOpen; pendingOpen = null; showGroup(id); toggleSide(false);
+      if (showInvite) shareInvite(id);
+    }
+    async function shareInvite(id){
+      const link = inviteLink(id); const ok = await copyToClipboard(link);
+      alert((ok ? tr('pg.copied') : tr('pg.copyFail')) + '\n' + link + '\n\n' + tr('pg.adminNote'));
+    }
+    async function leaveGroup(id){
+      if (!privateGroups[id] || !confirm(tr('pg.leaveConfirm'))) return;
+      try { await db.collection('groups').doc(id).update({ members: firebase.firestore.FieldValue.arrayRemove(myUid) }); showGroup('main'); }
+      catch (e) { alert(tr('chat.sendFail') + (e.code || e.message)); }
+    }
+    async function joinGroup(id){
+      try { history.replaceState(null, '', location.href.split('?')[0]); sessionStorage.removeItem('ic_join'); } catch (e) {}
+      try {
+        const ref = db.collection('groups').doc(id); const s = await ref.get();
+        if (!s.exists || s.data().private !== true) { alert(tr('pg.notFound')); return; }
+        if ((s.data().members || []).indexOf(myUid) === -1) await ref.update({ members: firebase.firestore.FieldValue.arrayUnion(myUid) });
+        pendingOpen = id; openPendingGroup(false);
+      } catch (e) { alert(tr('pg.notFound')); }
+    }
+    function listenPrivateGroups(){
+      if (unsubPrivate) unsubPrivate();
+      const col = db.collection('groups');
+      const q = isAdmin ? col.where('private', '==', true) : col.where('members', 'array-contains', myUid);
+      unsubPrivate = q.onSnapshot(snap => {
+        privateGroups = {};
+        snap.forEach(d => { const g = d.data(); if (g.private === true) privateGroups[d.id] = { name: String(g.name || '').slice(0, 40), ownerUid: g.ownerUid, members: Array.isArray(g.members) ? g.members : [] }; });
+        Object.keys(privateGroups).forEach(id => watchLatest('g:' + id, db.collection('groups').doc(id).collection('messages')));
+        renderSidebar(currentField);
+        if (currentThread.type === 'group' && !privateGroups[currentThread.id] && currentThread.id !== 'main' && FIELDS.indexOf(currentThread.id) === -1) showGroup('main');
+        else updateHeader();
+        openPendingGroup(false);
+      }, () => {});
+    }
+    document.getElementById('pgInvite').addEventListener('click', () => { if (privateGroups[currentThread.id]) shareInvite(currentThread.id); });
+    document.getElementById('pgLeave').addEventListener('click', () => leaveGroup(currentThread.id));
 
     function messagesRef(){
       if (currentThread.type === 'dm') return db.collection('dms').doc(currentThread.id).collection('messages');
@@ -440,6 +506,7 @@
         const sameAsNext = !!next && nd.toDateString() === d.toDateString() && next.senderUid === msg.senderUid && (nd - d) < GAP;
         const mine = msg.senderUid === myUid;
         const nick = msg.senderNickname || tr('chat.user');
+        const dispName = msg.senderName || nick;
         const type = msg.type || 'text';
 
         const row = document.createElement('div');
@@ -447,16 +514,16 @@
         if (!mine) {
           if (!sameAsNext) {
             const av = document.createElement('a'); av.className = 'av';
-            av.href = 'profile.html?user=' + encodeURIComponent(nick); av.title = nick;
-            paintAvatar(av, nick, '');
-            userInfo(msg.senderUid).then(u => paintAvatar(av, nick, u.photo));
+            av.href = 'profile.html?user=' + encodeURIComponent(nick); av.title = dispName;
+            paintAvatar(av, dispName, '');
+            userInfo(msg.senderUid).then(u => paintAvatar(av, dispName, u.photo));
             row.appendChild(av);
           } else { const sp = document.createElement('div'); sp.className = 'av-spacer'; row.appendChild(sp); }
         }
         row.dataset.mid = msg.id;
         const bub = document.createElement('div'); bub.className = 'bubble' + (type !== 'text' ? ' media' : '');
         if (!mine && !sameAsPrev) {
-          const who = document.createElement('a'); who.className = 'who'; who.href = 'profile.html?user=' + encodeURIComponent(nick); who.textContent = nick;
+          const who = document.createElement('a'); who.className = 'who'; who.href = 'profile.html?user=' + encodeURIComponent(nick); who.textContent = dispName;
           bub.appendChild(who); bub.appendChild(document.createElement('br'));
         }
         if (msg.replyTo && typeof msg.replyTo === 'object') {
@@ -487,7 +554,7 @@
         }
         const tm = document.createElement('div'); tm.className = 'time'; tm.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         bub.appendChild(tm);
-        bub.appendChild(buildActs(msg, nick, mine || isAdmin));
+        bub.appendChild(buildActs(msg, dispName, mine || isAdmin));
         row.appendChild(bub); chatEl.appendChild(row);
       });
       chatEl.scrollTop = wasNear ? chatEl.scrollHeight : prevTop;
@@ -498,7 +565,7 @@
       if (!myUid) return false;
       try {
         const payload = Object.assign({
-          senderUid: myUid, senderNickname: username, text: preview,
+          senderUid: myUid, senderNickname: username, senderName: myDisplay || username, text: preview,
           time: firebase.firestore.FieldValue.serverTimestamp()
         }, extra || {});
         if (replyingTo) payload.replyTo = replyingTo;
@@ -688,7 +755,7 @@
           const data = d.data();
           const row = document.createElement('div');
           row.className = 'people-result';
-          const name = document.createElement('span'); name.textContent = data.nickname || tr('chat.user');
+          const name = document.createElement('span'); name.textContent = data.displayName ? data.displayName + ' (@' + (data.nickname || '') + ')' : '@' + (data.nickname || tr('chat.user'));
           const btn = document.createElement('button'); btn.textContent = tr('people.write');
           btn.onclick = () => openDM(d.id, data.nickname || tr('chat.user'));
           row.appendChild(name); row.appendChild(btn);
@@ -861,8 +928,14 @@
         else if (uid && presence[uid]) st = ' · ' + agoText(presence[uid]);
         groupTitleEl.textContent = '👤 ' + currentThread.label + st;
       } else {
-        groupTitleEl.textContent = tr('group.prefix') + groupLabel(currentThread.id) + (onlineCount > 0 ? ' · 🟢 ' + onlineCount : '');
+        const pg = privateGroups[currentThread.id];
+        groupTitleEl.textContent = tr('group.prefix') + groupLabel(currentThread.id) + (pg ? ' · ' + pg.members.length + ' ' + tr('pg.members') : '') + (!pg && onlineCount > 0 ? ' · 🟢 ' + onlineCount : '');
       }
+      const tools = document.getElementById('pgTools');
+      const isPriv = currentThread.type === 'group' && !!privateGroups[currentThread.id];
+      tools.style.display = isPriv ? 'flex' : 'none';
+      document.getElementById('pgInvite').textContent = tr('pg.invite');
+      const lv = document.getElementById('pgLeave'); lv.textContent = tr('pg.leave'); lv.style.display = (isPriv && !isAdmin) || (isPriv && isAdmin && (privateGroups[currentThread.id].members || []).indexOf(myUid) !== -1) ? '' : 'none';
     }
     function paintPresence(){
       dmListEl.querySelectorAll('button[data-uid]').forEach(b => { b.textContent = (isOnline(b.dataset.uid) ? '🟢 ' : '👤 ') + b.dataset.nick; });
@@ -896,7 +969,7 @@
       unsubLatest[key] = ref.orderBy('time', 'desc').limit(1).onSnapshot(snap => {
         const d = snap.docs[0]; if (!d) { primed[key] = true; return; }
         const m = d.data({ serverTimestamps: 'estimate' });
-        latest[key] = { ms: m.time && m.time.toMillis ? m.time.toMillis() : Date.now(), uid: m.senderUid, nick: m.senderNickname || '', text: msgPreview(m) };
+        latest[key] = { ms: m.time && m.time.toMillis ? m.time.toMillis() : Date.now(), uid: m.senderUid, nick: m.senderName || m.senderNickname || '', text: msgPreview(m) };
         evalUnread(key);
       }, () => {});
     }
@@ -995,7 +1068,7 @@
       if (!inputEl.value.trim()) { if (lastTypingSent) stopTyping(); return; }
       const now = Date.now(); if (now - lastTypingSent < 3000) return;
       lastTypingSent = now;
-      try { typingRef().doc(myUid).set({ nickname: username, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); } catch (e) {}
+      try { typingRef().doc(myUid).set({ nickname: myDisplay || username, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); } catch (e) {}
     });
     setInterval(renderTyping, 1000);
 
@@ -1009,16 +1082,22 @@
       db.collection('users').doc(myUid).onSnapshot(s => applyBlock(s.exists ? s.data() : {}), () => {});
       try { seen = JSON.parse(localStorage.getItem('ic_seen_' + myUid) || '{}') || {}; } catch (e) { seen = {}; }
       watchLatest('g:main', db.collection('groups').doc('main').collection('messages'));
-      if (field && FIELDS.indexOf(field) !== -1) watchLatest('g:' + field, db.collection('groups').doc(field).collection('messages'));
+      (isAdmin ? FIELDS : (field && FIELDS.indexOf(field) !== -1 ? [field] : [])).forEach(f => watchLatest('g:' + f, db.collection('groups').doc(f).collection('messages')));
       pingPresence(); setInterval(pingPresence, 60000); setInterval(refreshPresence, 60000);
     }
 
     IC.extend({
-      uz: { 'blocked.msg': "Hisobingiz bloklangan — xabar yubora olmaysiz.", 'blocked.reason': "Sabab:", 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
+      uz: { 'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
+            'pg.copied': "Taklif havolasi nusxalandi! Uni do'stlaringizga yuboring:", 'pg.copyFail': "Havolani qo'lda nusxalang:", 'pg.adminNote': "Eslatma: adminlar barcha guruhlarni ko'ra oladi.",
+            'pg.leaveConfirm': "Guruhdan chiqasizmi?", 'pg.notFound': "Guruh topilmadi yoki havola yaroqsiz.", 'pg.members': "a'zo", 'pg.createFail': "Guruh yaratilmadi: ",
+            'blocked.msg': "Hisobingiz bloklangan — xabar yubora olmaysiz.", 'blocked.reason': "Sabab:", 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
             'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
             'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
             'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
-      en: { 'blocked.msg': "Your account is blocked — you can't send messages.", 'blocked.reason': "Reason:", 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
+      en: { 'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
+            'pg.copied': "Invite link copied! Send it to your friends:", 'pg.copyFail': "Copy the link manually:", 'pg.adminNote': "Note: admins can see all groups.",
+            'pg.leaveConfirm': "Leave this group?", 'pg.notFound': "Group not found or the link is not valid.", 'pg.members': "members", 'pg.createFail': "Could not create the group: ",
+            'blocked.msg': "Your account is blocked — you can't send messages.", 'blocked.reason': "Reason:", 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
             'notif.orders': "New orders", 'notif.help': "New reply from Help center",
             'pres.online': "online", 'pres.seen': "last seen", 'pres.justNow': "just now", 'pres.min': "min ago", 'pres.hr': "h ago", 'pres.day': "d ago",
             'typing.one': "is typing...", 'typing.many': "are typing...", 'typing.people': "people are typing..." }
@@ -1058,6 +1137,7 @@
     // ---- Firebase auth guard: faqat ro'yxatdan o'tib, sohasini tanlagan foydalanuvchi chatga kira oladi ----
     auth.onAuthStateChanged(async function(user){
       if(!user){
+        const j = new URLSearchParams(location.search).get('join'); if (j) { try { sessionStorage.setItem('ic_join', j); } catch (e) {} }
         window.location.href = 'auth.html';
         return;
       }
@@ -1073,12 +1153,16 @@
         isAdmin = (data.role === 'admin');
         localStorage.setItem('chat_username', username);
         myPhoto = data.photo || '';
+        myDisplay = data.displayName || '';
         initNotifications(data.field);
         updateAuthButtons(username);
         currentField = data.field;
+        listenPrivateGroups();
         renderSidebar(data.field);
         showGroup('main');
         listenDMs();
+        const joinId = new URLSearchParams(location.search).get('join') || sessionStorage.getItem('ic_join');
+        if (joinId && /^[A-Za-z0-9]{10,40}$/.test(joinId)) joinGroup(joinId);
 
         const adminLink = document.getElementById('adminLink');
         if(adminLink) adminLink.style.display = (data.role === 'admin') ? 'inline-flex' : 'none';

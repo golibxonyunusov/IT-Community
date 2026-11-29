@@ -31,7 +31,8 @@
       display:flex; align-items:center; justify-content:center;
       cursor:pointer; font-size:15px;
     }
-    .p-name{ font-size:24px; margin-bottom:8px; }
+    .p-name{ font-size:24px; margin-bottom:2px; }
+    .p-handle{ color:var(--muted); font-size:14px; margin-bottom:10px; }
     .p-badges{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:18px; }
     .p-bio{ color:var(--text); font-size:14.5px; line-height:1.6; max-width:440px; margin:0 auto 22px; white-space:pre-wrap; }
     .p-bio.empty{ color:var(--muted); font-style:italic; }
@@ -101,7 +102,7 @@
         'p.photoTip': "Rasm o'zgartirish", 'p.skills': "Ko'nikmalar", 'p.skillsPh': "Masalan: HTML, CSS, Python (vergul bilan, 8 tagacha)",
         'p.github': "GitHub", 'p.githubPh': "GitHub username (masalan: octocat)", 'p.githubBad': "GitHub username noto'g'ri.",
         'p.saveErr': "Saqlashda xatolik: ", 'p.photoErr': "Rasm saqlashda xatolik: ", 'p.err': "Xatolik: ",
-        'p.reviews': "Sharhlar", 'p.f.web': "Web dasturchi", 'p.f.designer': "Dizayner", 'p.f.app': "App dasturchi", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Dasturchi"
+        'p.displayName': "Ko'rinadigan ism", 'p.displayPh': "Masalan: Ali Valiyev", 'p.displayHint': "Chatda va profilda shu ism ko'rinadi. Login nickname (@...) o'zgarmaydi.", 'p.nameBad': "Bu ismni ishlatib bo'lmadi.", 'p.reviews': "Sharhlar", 'p.f.web': "Web dasturchi", 'p.f.designer': "Dizayner", 'p.f.app': "App dasturchi", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Dasturchi"
       },
       en: {
         'p.back': "← Back", 'p.loading': "Loading...", 'p.loginNeed': "Log in to view profiles",
@@ -112,7 +113,7 @@
         'p.photoTip': "Change photo", 'p.skills': "Skills", 'p.skillsPh': "e.g. HTML, CSS, Python (comma-separated, up to 8)",
         'p.github': "GitHub", 'p.githubPh': "GitHub username (e.g. octocat)", 'p.githubBad': "Invalid GitHub username.",
         'p.saveErr': "Save error: ", 'p.photoErr': "Could not save photo: ", 'p.err': "Error: ",
-        'p.reviews': "Reviews", 'p.f.web': "Web developer", 'p.f.designer': "Designer", 'p.f.app': "App developer", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Developer"
+        'p.displayName': "Display name", 'p.displayPh': "e.g. Ali Valiyev", 'p.displayHint': "This name is shown in chat and on your profile. Your login nickname (@...) stays the same.", 'p.nameBad': "This name can't be used.", 'p.reviews': "Reviews", 'p.f.web': "Web developer", 'p.f.designer': "Designer", 'p.f.app': "App developer", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Developer"
       }
     });
     const tr = IC.t;
@@ -170,6 +171,7 @@
         : (d.bio ? esc(d.bio) : esc(isOwn ? tr('p.bioOwn') : tr('p.bioNone')));
 
       const extra = editing ? `
+          <div class="p-field"><label>${esc(tr('p.displayName'))}</label><input id="displayInput" type="text" maxlength="30" value="${esc(d.displayName || '')}" placeholder="${esc(tr('p.displayPh'))}"><div class="muted" style="font-size:12px;margin-top:5px;color:var(--muted)">${esc(tr('p.displayHint'))}</div></div>
           <div class="p-field"><label>${esc(tr('p.skills'))}</label><input id="skillsInput" type="text" maxlength="200" value="${esc(skills.join(', '))}" placeholder="${esc(tr('p.skillsPh'))}"></div>
           <div class="p-field"><label>${esc(tr('p.github'))}</label><input id="githubInput" type="text" maxlength="60" value="${esc(gh)}" placeholder="${esc(tr('p.githubPh'))}"></div>`
         : `${skills.length ? `<div class="p-skills">${skills.map(s => `<span class="tag mint">${esc(s)}</span>`).join('')}</div>` : ''}
@@ -178,10 +180,11 @@
       wrap.innerHTML = `
         <div class="profile-card">
           <div class="avatar-wrap">
-            ${photo ? `<img class="avatar" src="${photo}" alt="${esc(d.nickname)}">` : `<div class="avatar">${esc(initials(d.nickname))}</div>`}
+            ${photo ? `<img class="avatar" src="${photo}" alt="${esc(d.displayName || d.nickname)}">` : `<div class="avatar">${esc(initials(d.displayName || d.nickname))}</div>`}
             ${isOwn ? `<button class="avatar-edit" id="avatarEditBtn" title="${esc(tr('p.photoTip'))}">📷</button>` : ''}
           </div>
-          <div class="p-name">${esc(d.nickname)}</div>
+          <div class="p-name">${esc(d.displayName || d.nickname)}</div>
+          <div class="p-handle">@${esc(d.nickname)}</div>
           <div class="p-badges">${fieldBadge}${roleBadge}${ratingBadge}</div>
           <div id="bioArea" class="p-bio ${d.bio || editing ? '' : 'empty'}">${bioHtml}</div>
           ${extra}
@@ -208,14 +211,16 @@
 
     async function saveProfile(){
       const bio = document.getElementById('bioInput').value.trim().slice(0, 300);
+      const displayName = document.getElementById('displayInput').value.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      if (displayName && /admin/i.test(displayName) && me.role !== 'admin') { alert(tr('p.nameBad')); return; }
       const skills = parseSkills(document.getElementById('skillsInput').value);
       const github = cleanGithub(document.getElementById('githubInput').value);
       if(github && !GH_RE.test(github)){ alert(tr('p.githubBad')); return; }
       const btn = document.getElementById('saveBtn');
       btn.disabled = true; btn.textContent = tr('p.saving');
       try{
-        await db.collection('users').doc(me.uid).set({ bio: bio, skills: skills, github: github }, { merge: true });
-        Object.assign(viewingData, { bio: bio, skills: skills, github: github });
+        await db.collection('users').doc(me.uid).set({ bio: bio, skills: skills, github: github, displayName: displayName }, { merge: true });
+        Object.assign(viewingData, { bio: bio, skills: skills, github: github, displayName: displayName });
         editing = false; renderProfile();
       }catch(e){
         alert(tr('p.saveErr') + e.message);
