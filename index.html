@@ -153,7 +153,7 @@
 
     /* ---------- AI widget ---------- */
     .ai-modal{
-      display:none;
+      display:none; flex-direction:column;
       position:fixed; right:18px; bottom:18px;
       width:520px; height:640px; min-height:240px; max-height:92vh;
       background:var(--panel); border:1px solid var(--line);
@@ -161,31 +161,44 @@
       box-shadow:var(--shadow-lg);
       resize:vertical;
     }
+    .ai-modal.open{ display:flex; }
     .ai-modal .ai-header{
-      display:flex; align-items:center; justify-content:space-between;
+      display:flex; align-items:center; justify-content:space-between; flex:none;
       padding:10px 14px; background:var(--panel-2); color:var(--gold);
       font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14px;
     }
-    .ai-modal .ai-body{ height:calc(100% - 122px); background:var(--ai-bg); overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .ai-head-btns{ display:flex; gap:6px; }
+    .ai-modal .ai-body{ flex:1; min-height:0; background:var(--ai-bg); overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
     .ai-modal .btn{ padding:7px 12px; font-size:13px; }
-    .ai-msg{ max-width:85%; padding:10px 13px; border-radius:12px; font-size:13.5px; line-height:1.5; word-wrap:break-word; }
+    .ai-msg{ max-width:88%; padding:10px 13px; border-radius:12px; font-size:13.5px; line-height:1.5; word-wrap:break-word; }
     .ai-msg.user{ align-self:flex-end; background:var(--gold); color:#0b1220; font-weight:600; white-space:pre-wrap; }
-    .ai-msg.bot{ align-self:flex-start; background:var(--panel); border:1px solid var(--line); color:var(--text); }
-    .ai-msg.bot ul{ margin:0 0 8px; padding-left:20px; }
+    .ai-msg.bot{ align-self:flex-start; background:var(--panel); border:1px solid var(--line); color:var(--text); min-width:0; }
+    .ai-msg.bot ul, .ai-msg.bot ol{ margin:0 0 8px; padding-left:22px; }
     .ai-msg.bot p:last-child{ margin-bottom:0; }
     .ai-msg.bot.error{ border-color:var(--danger); color:var(--danger-ink); }
     .ai-msg.typing{ align-self:flex-start; background:var(--panel); border:1px solid var(--line); color:var(--muted); font-style:italic; }
+    .ai-msg code{ background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:5px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; }
+    .code-block{ margin:8px 0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#02101d; }
+    .code-head{ display:flex; justify-content:space-between; align-items:center; padding:5px 10px; background:rgba(255,255,255,0.06); font-size:12px; color:var(--muted); }
+    .code-head button, .ai-actions button{ background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:2px 9px; font-size:12px; cursor:pointer; }
+    .code-head button:hover, .ai-actions button:hover{ border-color:var(--gold); color:var(--gold); }
+    .code-block pre{ margin:0; padding:10px 12px; overflow-x:auto; }
+    .code-block code{ background:none; padding:0; font-size:12.5px; line-height:1.5; white-space:pre; color:#d8e6f5; }
+    .ai-actions{ display:flex; gap:6px; margin-top:8px; }
     .ai-empty{ color:var(--muted); font-size:13px; text-align:center; margin-top:20px; }
+    .ai-chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:16px; }
+    .ai-chip{ background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:8px 14px; font-size:13px; cursor:pointer; }
+    .ai-chip:hover{ border-color:var(--gold); color:var(--gold); }
     .ai-input-row{
-      display:flex; gap:8px; padding:10px 14px;
+      display:flex; gap:8px; padding:10px 14px; align-items:flex-end; flex:none;
       border-top:1px solid var(--line); background:var(--overlay-soft);
     }
-    .ai-input-row input{
-      flex:1; padding:10px 12px; border-radius:9px; border:1px solid var(--line);
-      background:var(--panel); color:var(--text); outline:none; font-size:13.5px;
+    .ai-input-row textarea{
+      flex:1; resize:none; max-height:120px; padding:10px 12px; border-radius:9px; border:1px solid var(--line);
+      background:var(--panel); color:var(--text); outline:none; font-size:13.5px; line-height:1.4;
       font-family:'Inter',sans-serif;
     }
-    .ai-input-row input:focus{ border-color:var(--gold); }
+    .ai-input-row textarea:focus{ border-color:var(--gold); }
 
     .bell{ position:relative; display:none; }
     .bell-count{ position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--danger); color:#fff; font-size:11px; font-weight:700; display:none; align-items:center; justify-content:center; }
@@ -235,7 +248,7 @@
       .typing{ padding:2px 12px 6px; }
       .block-bar{ padding:12px; }
       .ai-modal{ left:3vw; right:3vw; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; height:78dvh; max-height:78dvh; resize:none; }
-      .ai-input-row input{ font-size:16px; }
+      .ai-input-row textarea{ font-size:16px; }
     }
   </style>
 </head>
@@ -1099,14 +1112,20 @@
   <div id="aiModal" class="ai-modal" role="dialog" aria-hidden="true">
     <div class="ai-header">
       <strong data-i18n="ai.title">🤖 AI Yordamchi</strong>
-      <button id="aiClose" class="btn ghost">✕</button>
+      <div class="ai-head-btns">
+        <button id="aiNew" class="btn ghost" type="button" title="Yangi suhbat" data-i18n-title="ai.new">➕</button>
+        <button id="aiClose" class="btn ghost" type="button">✕</button>
+      </div>
     </div>
     <div class="ai-body" id="aiBody">
-      <p class="ai-empty" id="aiEmpty" data-i18n="ai.empty">👋 Salom! Savolingizni yozing — dasturlash, sayt, yoki umuman nimadir bo'yicha yordam bera olaman.</p>
+      <div class="ai-empty" id="aiEmpty">
+        <p data-i18n="ai.empty" style="margin:0">👋 Salom! Savolingizni yozing — dasturlash, sayt, yoki umuman nimadir bo'yicha yordam bera olaman.</p>
+        <div class="ai-chips" id="aiChips"></div>
+      </div>
     </div>
     <div class="ai-input-row">
-      <input type="text" id="aiInput" placeholder="Savolingizni yozing..." data-i18n-placeholder="ai.placeholder" onkeydown="if(event.key==='Enter'){ window.__aiSend(); }">
-      <button id="aiSendBtn" class="btn primary" onclick="window.__aiSend()" data-i18n="chat.send">Yuborish</button>
+      <textarea id="aiInput" rows="1" placeholder="Savolingizni yozing..." data-i18n-placeholder="ai.placeholder"></textarea>
+      <button id="aiSendBtn" class="btn primary" type="button" onclick="window.__aiSend()" data-i18n="chat.send">Yuborish</button>
     </div>
   </div>
 
@@ -1118,12 +1137,13 @@
       const closeBtn = document.getElementById('aiClose');
 
       function showModal(){
-        modal.style.display = 'block';
+        modal.classList.add('open');
         modal.setAttribute('aria-hidden','false');
+        window.dispatchEvent(new Event('ic:ai-open'));
         document.getElementById('aiInput').focus();
       }
       function hideModal(){
-        modal.style.display = 'none';
+        modal.classList.remove('open');
         modal.setAttribute('aria-hidden','true');
       }
 
@@ -1135,103 +1155,201 @@
 
   <!-- ---------- AI yordamchi (Groq, Cloudflare Worker orqali) ---------- -->
   <script type="module">
-    // Cloudflare Worker manzili (worker.js ni deploy qilgach shu yerga qo'ying).
-    // API kalit sahifada EMAS, faqat Worker'ning maxfiy sozlamalarida turadi.
+    // Cloudflare Worker manzili (API kalit sahifada EMAS, faqat Worker'ning maxfiy sozlamalarida turadi).
     const tr = window.IC.t;
     const AI_PROXY_URL = "https://silent-leaf-63ba.golibxonyunusov9.workers.dev";
+    const MAX_STORE = 40;   // brauzerda saqlanadigan xabarlar
+    const MAX_SEND = 12;    // Worker'ga yuboriladigan oxirgi xabarlar
 
-    // Suhbat tarixi (oxirgi xabarlar Worker'ga yuboriladi)
-    let chatHistory = [];
+    let chatHistory = [];   // [{ role: 'user'|'assistant', content }]
+    let restored = false;
 
     const aiBody = document.getElementById('aiBody');
     const aiEmpty = document.getElementById('aiEmpty');
+    const aiChips = document.getElementById('aiChips');
     const aiInput = document.getElementById('aiInput');
     const aiSendBtn = document.getElementById('aiSendBtn');
 
-    // Oddiy va xavfsiz markdown -> HTML (faqat AI javoblari uchun): **qalin**, *kursiv*, ro'yxatlar, qator ko'chirish
-    function escapeHtml(s){
-      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    }
-    function renderMarkdownLite(raw){
-      const lines = escapeHtml(raw).split('\n');
-      let html = '';
-      let inList = false;
-      lines.forEach(line=>{
-        const bulletMatch = line.match(/^\s*[\*\-]\s+(.*)$/);
-        if(bulletMatch){
-          if(!inList){ html += '<ul>'; inList = true; }
-          html += '<li>' + inlineFormat(bulletMatch[1]) + '</li>';
-        } else {
-          if(inList){ html += '</ul>'; inList = false; }
-          if(line.trim() === ''){ html += '<br>'; }
-          else { html += '<p style="margin:0 0 8px">' + inlineFormat(line) + '</p>'; }
-        }
-      });
-      if(inList) html += '</ul>';
-      return html;
-    }
-    function inlineFormat(text){
-      return text
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, '<em>$1</em>');
+    // ---- Tarixni saqlash (har bir foydalanuvchi uchun alohida, shu brauzerda)
+    const storeKey = () => 'ic_ai_' + ((typeof myUid !== 'undefined' && myUid) ? myUid : 'guest');
+    function saveHistory(){ try { localStorage.setItem(storeKey(), JSON.stringify(chatHistory.slice(-MAX_STORE))); } catch (e) {} }
+    function loadHistory(){
+      try {
+        const a = JSON.parse(localStorage.getItem(storeKey()) || '[]');
+        return Array.isArray(a) ? a.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-MAX_STORE) : [];
+      } catch (e) { return []; }
     }
 
-    function addBubble(text, who){
-      if(aiEmpty) aiEmpty.style.display = 'none';
+    // ---- Nusxalash
+    async function copyText(text, btn){
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+      }
+      const old = btn.textContent; btn.textContent = tr('ai.copied'); setTimeout(() => { btn.textContent = old; }, 1500);
+    }
+
+    // ---- Xavfsiz markdown (innerHTML ishlatilmaydi): **qalin**, *kursiv*, `kod`, ro'yxatlar, sarlavhalar, ``` kod bloklari
+    function inlineNodes(text, parent){
+      text.split(/(`[^`\n]+`)/).forEach(seg => {
+        if (seg.length > 2 && seg[0] === '`' && seg[seg.length - 1] === '`') {
+          const c = document.createElement('code'); c.textContent = seg.slice(1, -1); parent.appendChild(c); return;
+        }
+        const re = /\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*/g; let last = 0, m;
+        while ((m = re.exec(seg))) {
+          if (m.index > last) parent.appendChild(document.createTextNode(seg.slice(last, m.index)));
+          const el = document.createElement(m[1] != null ? 'strong' : 'em'); el.textContent = m[1] != null ? m[1] : m[2]; parent.appendChild(el);
+          last = m.index + m[0].length;
+        }
+        if (last < seg.length) parent.appendChild(document.createTextNode(seg.slice(last)));
+      });
+    }
+    function renderTextBlock(raw, parent){
+      let list = null;
+      raw.split('\n').forEach(line => {
+        let m;
+        if ((m = line.match(/^\s*[*\-]\s+(.*)$/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+          const tag = /^\s*\d/.test(line) ? 'OL' : 'UL';
+          if (!list || list.tagName !== tag) { list = document.createElement(tag.toLowerCase()); parent.appendChild(list); }
+          const li = document.createElement('li'); inlineNodes(m[1], li); list.appendChild(li); return;
+        }
+        list = null;
+        if (!line.trim()) return;
+        const p = document.createElement('p'); p.style.margin = '0 0 8px';
+        if ((m = line.match(/^#{1,4}\s+(.*)$/))) { const s = document.createElement('strong'); inlineNodes(m[1], s); p.appendChild(s); }
+        else inlineNodes(line, p);
+        parent.appendChild(p);
+      });
+    }
+    function codeBlock(lang, code){
+      const box = document.createElement('div'); box.className = 'code-block';
+      const head = document.createElement('div'); head.className = 'code-head';
+      const l = document.createElement('span'); l.textContent = lang || 'code';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = tr('ai.copy'); b.onclick = () => copyText(code, b);
+      head.append(l, b);
+      const pre = document.createElement('pre'), c = document.createElement('code'); c.textContent = code; pre.appendChild(c);
+      box.append(head, pre); return box;
+    }
+    function renderBot(raw, div){
+      const re = /```([\w+#.-]*)[^\n]*\n([\s\S]*?)```/g; let last = 0, m;
+      while ((m = re.exec(raw))) {
+        if (m.index > last) renderTextBlock(raw.slice(last, m.index), div);
+        div.appendChild(codeBlock(m[1], m[2].replace(/\n$/, ''))); last = m.index + m[0].length;
+      }
+      if (last < raw.length) renderTextBlock(raw.slice(last), div);
+    }
+
+    function addBubble(text, who, noScroll){
+      aiEmpty.style.display = 'none';
       const div = document.createElement('div');
       div.className = 'ai-msg ' + who;
-      if(who === 'bot'){
-        div.innerHTML = renderMarkdownLite(text);
-      } else {
-        div.textContent = text;
-      }
+      if (who === 'bot') {
+        renderBot(text, div);
+        const acts = document.createElement('div'); acts.className = 'ai-actions';
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = tr('ai.copy'); b.onclick = () => copyText(text, b);
+        acts.appendChild(b); div.appendChild(acts);
+      } else div.textContent = text;
       aiBody.appendChild(div);
-      aiBody.scrollTop = aiBody.scrollHeight;
+      if (!noScroll) aiBody.scrollTop = aiBody.scrollHeight;
       return div;
     }
 
+    // ---- Tarixni tiklash va yangi suhbat
+    function restoreOnce(){
+      if (restored) return; restored = true;
+      chatHistory = loadHistory();
+      chatHistory.forEach(m => addBubble(m.content, m.role === 'user' ? 'user' : 'bot', true));
+      aiBody.scrollTop = aiBody.scrollHeight;
+    }
+    function resetChat(){
+      if (chatHistory.length && !confirm(tr('ai.newConfirm'))) return;
+      chatHistory = []; saveHistory();
+      aiBody.querySelectorAll('.ai-msg').forEach(e => e.remove());
+      aiEmpty.style.display = '';
+    }
+    window.addEventListener('ic:ai-open', restoreOnce);
+    document.getElementById('aiNew').addEventListener('click', resetChat);
+
+    // ---- Tez tugmalar
+    const CHIPS = [
+      { label: 'ai.chip.idea', prompt: 'ai.p.idea', send: true },
+      { label: 'ai.chip.explain', prompt: 'ai.p.explain', send: false },
+      { label: 'ai.chip.bug', prompt: 'ai.p.bug', send: false },
+      { label: 'ai.chip.colors', prompt: 'ai.p.colors', send: true }
+    ];
+    function renderChips(){
+      aiChips.innerHTML = '';
+      CHIPS.forEach(c => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ai-chip'; b.textContent = tr(c.label);
+        b.onclick = () => {
+          aiInput.value = tr(c.prompt);
+          if (c.send) window.__aiSend(); else { autoGrow(); aiInput.focus(); aiInput.setSelectionRange(aiInput.value.length, aiInput.value.length); }
+        };
+        aiChips.appendChild(b);
+      });
+    }
+    window.addEventListener('ic:lang', renderChips);
+
+    // ---- Yozish maydoni: ko'p qatorli, o'zi kengayadi
+    const isTouch = window.matchMedia('(hover: none)').matches;
+    function autoGrow(){ aiInput.style.height = 'auto'; aiInput.style.height = Math.min(aiInput.scrollHeight, 120) + 'px'; }
+    aiInput.addEventListener('input', autoGrow);
+    aiInput.addEventListener('keydown', e => {
+      // Kompyuterda Enter — yuborish, Shift+Enter — yangi qator. Telefonda Enter — yangi qator.
+      if (e.key === 'Enter' && !e.shiftKey && !isTouch && !e.isComposing) { e.preventDefault(); window.__aiSend(); }
+    });
+
     window.__aiSend = async function(){
-      const text = aiInput.value.trim();
-      if(!text) return;
-      aiInput.value = '';
-      aiInput.disabled = true;
-      aiSendBtn.disabled = true;
+      const text = aiInput.value.trim().slice(0, 4000);
+      if (!text || aiSendBtn.disabled) return;
+      restoreOnce();
+      aiInput.value = ''; autoGrow();
+      aiInput.disabled = true; aiSendBtn.disabled = true;
 
       addBubble(text, 'user');
       const typingEl = addBubble(tr('ai.typing'), 'typing');
-
-      try{
+      try {
         chatHistory.push({ role: 'user', content: text });
-        if(chatHistory.length > 12) chatHistory = chatHistory.slice(-12);
-
         const res = await fetch(AI_PROXY_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: chatHistory })
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: chatHistory.slice(-MAX_SEND) })
         });
-        const data = await res.json().catch(()=> ({}));
-        if(!res.ok || !data.reply){ throw new Error(data.error || ('HTTP ' + res.status)); }
-
-        chatHistory.push({ role: 'assistant', content: data.reply });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.reply) { throw new Error(data.error || ('HTTP ' + res.status)); }
+        chatHistory.push({ role: 'assistant', content: String(data.reply) });
+        saveHistory();
         typingEl.remove();
-        addBubble(data.reply, 'bot');
-      }catch(err){
+        addBubble(String(data.reply), 'bot');
+      } catch (err) {
         console.error('AI xatosi:', err);
         typingEl.remove();
         chatHistory.pop(); // muvaffaqiyatsiz so'rovni tarixdan olib tashlaymiz
         let msg = tr('ai.err');
-        if(AI_PROXY_URL.includes('SHU-YERGA')){
-          msg = tr('ai.notSet');
-        } else if(String(err && err.message).includes('429')){
-          msg = tr('ai.rate');
-        }
-        addBubble(msg, 'bot error');
-      }finally{
-        aiInput.disabled = false;
-        aiSendBtn.disabled = false;
-        aiInput.focus();
+        if (AI_PROXY_URL.includes('SHU-YERGA')) msg = tr('ai.notSet');
+        else if (String(err && err.message).includes('429')) msg = tr('ai.rate');
+        const eb = addBubble(msg, 'bot error'); const a = eb.querySelector('.ai-actions'); if (a) a.remove();
+      } finally {
+        aiInput.disabled = false; aiSendBtn.disabled = false;
+        if (!isTouch) aiInput.focus();
       }
     };
+
+    window.IC.extend({
+      uz: { 'ai.new': "Yangi suhbat", 'ai.newConfirm': "Suhbat tarixi o'chiriladi. Davom etasizmi?", 'ai.copy': "📋 Nusxalash", 'ai.copied': "✓ Nusxalandi",
+            'ai.chip.idea': "💡 Loyiha g'oyasi", 'ai.chip.explain': "📖 Kodni tushuntir", 'ai.chip.bug': "🐞 Xatoni top", 'ai.chip.colors': "🎨 Rang palitrasi",
+            'ai.p.idea': "Boshlang'ich dasturchi uchun 3 ta qiziqarli web loyiha g'oyasini ayt. Har biriga qisqa tavsif va qaysi texnologiyalar kerakligini yoz.",
+            'ai.p.explain': "Quyidagi kodni oddiy tilda, qadamma-qadam tushuntirib ber:\n\n",
+            'ai.p.bug': "Quyidagi kodda xatoni top va qanday tuzatishni tushuntir:\n\n",
+            'ai.p.colors': "Qorong'i mavzudagi sayt uchun chiroyli 5 ta rang palitrasini HEX kodlari bilan taklif qil." },
+      en: { 'ai.new': "New chat", 'ai.newConfirm': "This will clear the conversation. Continue?", 'ai.copy': "📋 Copy", 'ai.copied': "✓ Copied",
+            'ai.chip.idea': "💡 Project idea", 'ai.chip.explain': "📖 Explain code", 'ai.chip.bug': "🐞 Find the bug", 'ai.chip.colors': "🎨 Color palette",
+            'ai.p.idea': "Give me 3 fun web project ideas for a beginner developer. For each, add a short description and the technologies needed.",
+            'ai.p.explain': "Explain the following code in plain language, step by step:\n\n",
+            'ai.p.bug': "Find the bug in the following code and explain how to fix it:\n\n",
+            'ai.p.colors': "Suggest a nice 5-color palette with HEX codes for a dark-themed website." }
+    });
+    renderChips();
   </script>
 
 </body>
