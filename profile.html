@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="theme.css?v=3">
-  <script src="site.js?v=3"></script>
+  <script src="site.js?v=4"></script>
   <title>Profil — IT-Community</title>
   <style>
     .profile-wrap{ display:flex; justify-content:center; padding:48px 20px 70px; }
@@ -55,6 +55,10 @@
     .p-field input{ width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); font-family:'Inter',sans-serif; font-size:14px; outline:none; }
     .p-field input:focus{ border-color:var(--gold); }
     @media(max-width:560px){ .profile-wrap{ padding:24px 12px 50px; } .profile-card{ padding:26px 16px; } .p-meta{ gap:16px; } }
+    .p-medals{ margin:0 0 20px; }
+    .p-medals h3{ font-size:14px; margin-bottom:8px; }
+    .medals{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
+    .medal{ font-size:13px; font-weight:600; padding:5px 11px; border-radius:999px; background:var(--panel-2); border:1px solid var(--line); cursor:default; }
     .p-reviews{ text-align:left; margin:0 0 22px; }
     .p-reviews h3{ font-size:14px; margin-bottom:8px; }
     .rv{ background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
@@ -73,6 +77,7 @@
       <a href="index.html" data-i18n="nav.home">Home</a>
       <a href="web.html" data-i18n="nav.web">Web</a>
       <a href="Game.html" data-i18n="nav.game">Game</a>
+      <a href="top.html" data-i18n="nav.top">Reyting</a>
       <a href="help.html" data-i18n="nav.help">Help</a>
     </div>
     <div class="nav-right">
@@ -102,7 +107,7 @@
         'p.photoTip': "Rasm o'zgartirish", 'p.skills': "Ko'nikmalar", 'p.skillsPh': "Masalan: HTML, CSS, Python (vergul bilan, 8 tagacha)",
         'p.github': "GitHub", 'p.githubPh': "GitHub username (masalan: octocat)", 'p.githubBad': "GitHub username noto'g'ri.",
         'p.saveErr': "Saqlashda xatolik: ", 'p.photoErr': "Rasm saqlashda xatolik: ", 'p.err': "Xatolik: ",
-        'p.displayName': "Ko'rinadigan ism", 'p.displayPh': "Masalan: Ali Valiyev", 'p.displayHint': "Chatda va profilda shu ism ko'rinadi. Login nickname (@...) o'zgarmaydi.", 'p.nameBad': "Bu ismni ishlatib bo'lmadi.", 'p.reviews': "Sharhlar", 'p.f.web': "Web dasturchi", 'p.f.designer': "Dizayner", 'p.f.app': "App dasturchi", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Dasturchi"
+        'p.displayName': "Ko'rinadigan ism", 'p.displayPh': "Masalan: Ali Valiyev", 'p.displayHint': "Chatda va profilda shu ism ko'rinadi. Login nickname (@...) o'zgarmaydi.", 'p.nameBad': "Bu ismni ishlatib bo'lmadi.", 'p.medals': "Yutuqlar", 'p.reviews': "Sharhlar", 'p.f.web': "Web dasturchi", 'p.f.designer': "Dizayner", 'p.f.app': "App dasturchi", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Dasturchi"
       },
       en: {
         'p.back': "← Back", 'p.loading': "Loading...", 'p.loginNeed': "Log in to view profiles",
@@ -113,12 +118,12 @@
         'p.photoTip': "Change photo", 'p.skills': "Skills", 'p.skillsPh': "e.g. HTML, CSS, Python (comma-separated, up to 8)",
         'p.github': "GitHub", 'p.githubPh': "GitHub username (e.g. octocat)", 'p.githubBad': "Invalid GitHub username.",
         'p.saveErr': "Save error: ", 'p.photoErr': "Could not save photo: ", 'p.err': "Error: ",
-        'p.displayName': "Display name", 'p.displayPh': "e.g. Ali Valiyev", 'p.displayHint': "This name is shown in chat and on your profile. Your login nickname (@...) stays the same.", 'p.nameBad': "This name can't be used.", 'p.reviews': "Reviews", 'p.f.web': "Web developer", 'p.f.designer': "Designer", 'p.f.app': "App developer", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Developer"
+        'p.displayName': "Display name", 'p.displayPh': "e.g. Ali Valiyev", 'p.displayHint': "This name is shown in chat and on your profile. Your login nickname (@...) stays the same.", 'p.nameBad': "This name can't be used.", 'p.medals': "Achievements", 'p.reviews': "Reviews", 'p.f.web': "Web developer", 'p.f.designer': "Designer", 'p.f.app': "App developer", 'p.f.gamer': "Gamer", 'p.f.streamer': "Streamer", 'p.f.other': "Developer"
       }
     });
     const tr = IC.t;
     const wrap = document.getElementById('profileWrap');
-    let me = null, viewingData = null, isOwn = false, editing = false, signedIn = false, reviews = null;
+    let me = null, viewingData = null, isOwn = false, editing = false, signedIn = false, reviews = null, worksCount = null;
 
     // Foydalanuvchi yozgan HAR BIR qiymat innerHTML'ga faqat shu orqali o'tadi (XSS'dan himoya)
     function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -163,6 +168,8 @@
       const ratingBadge = rv.length ? `<span class="tag">⭐ ${avg.toFixed(1)} · ${rv.length}</span>` : '';
       const reviewsHtml = (!editing && rv.length) ? `<div class="p-reviews"><h3>${esc(tr('p.reviews'))}</h3>${rv.slice(0, 5).map(r =>
         `<div class="rv"><div class="rv-top"><b>${esc(r.fromName || '')}</b><span>${starsTxt(r.rating)}</span></div>${r.text ? `<p>${esc(r.text)}</p>` : ''}</div>`).join('')}</div>` : '';
+      const medalList = window.IC.badges(d, { reviews: rv.length, avg: avg, works: worksCount });
+      const medalsHtml = medalList.length ? `<div class="p-medals"><h3>🏆 ${esc(tr('p.medals'))}</h3><div class="medals">${medalList.map(m => `<span class="medal" title="${esc(m.desc)}">${m.icon} ${esc(m.label)}</span>`).join('')}</div></div>` : '';
       const roleBadge = d.role === 'admin' ? '<span class="tag">👑 Admin</span>' : '';
       const fieldBadge = fieldLine(d) ? `<span class="tag">${esc(fieldLine(d))}</span>` : '';
 
@@ -192,6 +199,7 @@
             <div class="item"><b>${esc(joined)}</b><span>${esc(tr('p.joined'))}</span></div>
             <div class="item"><b>${d.testPassed ? esc(tr('p.testDone')) : '—'}</b><span>${esc(tr('p.status'))}</span></div>
           </div>
+          ${medalsHtml}
           ${reviewsHtml}
           ${isOwn ? (editing
             ? `<div class="p-actions"><button class="btn primary" id="saveBtn">${esc(tr('p.save'))}</button><button class="btn ghost" id="cancelBtn">${esc(tr('p.cancel'))}</button></div>`
@@ -254,6 +262,10 @@
       }catch(e){ alert(tr('p.photoErr') + e.message); }
     }
 
+    async function loadWorks(uid){
+      try { const s = await db.collection('portfolio').where('ownerUid', '==', uid).get(); worksCount = s.size; if(viewingData && !editing) renderProfile(); }
+      catch(e){ /* ishlarsiz ham profil ishlayveradi */ }
+    }
     async function loadReviews(uid){
       try{
         const s = await db.collection('reviews').where('toUid', '==', uid).get();
@@ -266,13 +278,13 @@
     async function loadProfile(){
       const requestedNick = new URLSearchParams(window.location.search).get('user');
       if(!requestedNick || requestedNick.toLowerCase() === (me.nickname || '').toLowerCase()){
-        isOwn = true; viewingData = me; renderProfile(); loadReviews(me.uid); return;
+        isOwn = true; viewingData = me; renderProfile(); loadReviews(me.uid); loadWorks(me.uid); return;
       }
       try{
         const snap = await db.collection('users').where('nicknameLower', '==', requestedNick.toLowerCase()).limit(1).get();
         if(snap.empty){ renderNotFound(requestedNick); return; }
         const doc = snap.docs[0];
-        isOwn = (doc.id === me.uid); viewingData = doc.data(); renderProfile(); loadReviews(doc.id);
+        isOwn = (doc.id === me.uid); viewingData = doc.data(); renderProfile(); loadReviews(doc.id); loadWorks(doc.id);
       }catch(e){ wrap.innerHTML = `<div class="gate"><p>${esc(tr('p.err') + e.message)}</p></div>`; }
     }
 

@@ -24,8 +24,19 @@
   var DICT = {
     uz: {
       'doc.title': "Chat — IT-Community",
-      'nav.home': "Home", 'nav.chat': "Chat", 'nav.web': "Web", 'nav.game': "Game", 'nav.help': "Help",
+      'nav.home': "Home", 'nav.chat': "Chat", 'nav.web': "Web", 'nav.game': "Game", 'nav.help': "Help", 'nav.top': "Reyting",
       'nav.orders': "Buyurtmalar", 'nav.works': "Ishlarim",
+      'badge.admin': "Admin", 'badge.admin.d': "Platforma administratori",
+      'badge.test': "Test topshirgan", 'badge.test.d': "Daraja testidan o'tgan",
+      'badge.newbie': "Yangi a'zo", 'badge.newbie.d': "So'nggi 7 kunda qo'shilgan",
+      'badge.veteran': "Veteran", 'badge.veteran.d': "30 kundan beri a'zo",
+      'badge.photo': "Rasm qo'ygan", 'badge.photo.d': "Profil rasmi bor",
+      'badge.github': "GitHub ulangan", 'badge.github.d': "GitHub havolasi bor",
+      'badge.skilled': "Ko'nikmali", 'badge.skilled.d': "3 ta va undan ko'p ko'nikma ko'rsatgan",
+      'badge.creator': "Ijodkor", 'badge.creator.d': "3 ta va undan ko'p ish joylagan",
+      'badge.firstrev': "Birinchi baho", 'badge.firstrev.d': "Birinchi mijoz bahosini olgan",
+      'badge.top': "Yuqori baho", 'badge.top.d': "3+ baho, o'rtacha 4.5 va undan yuqori",
+      'badge.popular': "Mashhur", 'badge.popular.d': "10 ta mijoz bahosini olgan",
       'nav.login': "Kirish", 'nav.logout': "Chiqish", 'nav.profileTip': "Profilni ko'rish",
       'tool.themeToLight': "Yorug' rejimga o'tish", 'tool.themeToDark': "Qorong'i rejimga o'tish",
       'tool.lang': "Tilni o'zgartirish (UZ / EN)",
@@ -52,8 +63,19 @@
     },
     en: {
       'doc.title': "Chat — IT-Community",
-      'nav.home': "Home", 'nav.chat': "Chat", 'nav.web': "Web", 'nav.game': "Game", 'nav.help': "Help",
+      'nav.home': "Home", 'nav.chat': "Chat", 'nav.web': "Web", 'nav.game': "Game", 'nav.help': "Help", 'nav.top': "Ranking",
       'nav.orders': "Orders", 'nav.works': "My works",
+      'badge.admin': "Admin", 'badge.admin.d': "Platform administrator",
+      'badge.test': "Test passed", 'badge.test.d': "Passed the level test",
+      'badge.newbie': "New member", 'badge.newbie.d': "Joined in the last 7 days",
+      'badge.veteran': "Veteran", 'badge.veteran.d': "Member for 30+ days",
+      'badge.photo': "Has a photo", 'badge.photo.d': "Profile photo added",
+      'badge.github': "GitHub linked", 'badge.github.d': "GitHub link added",
+      'badge.skilled': "Skilled", 'badge.skilled.d': "Listed 3 or more skills",
+      'badge.creator': "Creator", 'badge.creator.d': "Posted 3 or more works",
+      'badge.firstrev': "First review", 'badge.firstrev.d': "Got the first client review",
+      'badge.top': "Top rated", 'badge.top.d': "3+ reviews, average 4.5 or higher",
+      'badge.popular': "Popular", 'badge.popular.d': "Got 10 client reviews",
       'nav.login': "Log in", 'nav.logout': "Log out", 'nav.profileTip': "View profile",
       'tool.themeToLight': "Switch to light mode", 'tool.themeToDark': "Switch to dark mode",
       'tool.lang': "Change language (UZ / EN)",
@@ -163,7 +185,32 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
+  // Yutuq nishonlari: profil ma'lumotlaridan o'zi hisoblanadi (alohida saqlanmaydi).
+  // user — users hujjati; stats — { reviews, avg, works } (works null bo'lsa, shu nishon tekshirilmaydi)
+  var BADGES = [
+    ['admin', '👑', function (u) { return u.role === 'admin'; }],
+    ['test', '✅', function (u) { return u.testPassed === true; }],
+    ['newbie', '🆕', function (u, s, now, j) { return j && now - j < 7 * 86400000; }],
+    ['veteran', '🏅', function (u, s, now, j) { return j && now - j >= 30 * 86400000; }],
+    ['photo', '📸', function (u) { return typeof u.photo === 'string' && u.photo.indexOf('data:image/') === 0; }],
+    ['github', '🔗', function (u) { return !!u.github; }],
+    ['skilled', '🛠', function (u) { return Array.isArray(u.skills) && u.skills.length >= 3; }],
+    ['creator', '💼', function (u, s) { return s.works != null && s.works >= 3; }],
+    ['firstrev', '⭐', function (u, s) { return (s.reviews || 0) >= 1; }],
+    ['top', '🌟', function (u, s) { return (s.reviews || 0) >= 3 && (s.avg || 0) >= 4.5; }],
+    ['popular', '🔥', function (u, s) { return (s.reviews || 0) >= 10; }]
+  ];
+  function badges(user, stats) {
+    var u = user || {}, s = stats || {}, now = Date.now();
+    var j = u.createdAt && u.createdAt.toMillis ? u.createdAt.toMillis() : 0, out = [];
+    BADGES.forEach(function (b) {
+      if (b[2](u, s, now, j)) out.push({ id: b[0], icon: b[1], label: t('badge.' + b[0]), desc: t('badge.' + b[0] + '.d') });
+    });
+    return out;
+  }
+
   window.IC = {
+    badges: badges,
     t: t, extend: extend, setLang: setLang, setTheme: setTheme,
     getLang: function () { return lang; }, getTheme: function () { return theme; }
   };
