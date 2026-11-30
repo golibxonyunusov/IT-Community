@@ -93,6 +93,16 @@
     .bubble .who{ display:inline-block; font-size:12.5px; font-weight:700; color:var(--gold); text-decoration:none; margin-bottom:2px; }
     .bubble .txt{ line-height:1.45; word-wrap:break-word; white-space:pre-wrap; }
     .bubble .stk{ font-size:84px; line-height:1.1; }
+    .bubble img.chat-img{ display:block; max-width:300px; max-height:320px; border-radius:12px; cursor:zoom-in; }
+    .filecard{ display:flex; align-items:center; gap:12px; min-width:220px; padding:2px 0 4px; }
+    .filecard .fi{ font-size:30px; line-height:1; }
+    .filecard .fn{ font-weight:600; font-size:14px; word-break:break-all; }
+    .filecard .fs{ font-size:12px; color:var(--muted); }
+    .filecard button{ margin-left:auto; flex:none; background:var(--gold); color:#0b1220; border:none; border-radius:8px; padding:7px 11px; font-weight:700; font-size:12.5px; cursor:pointer; }
+    .filecard button:disabled{ opacity:.6; }
+    .lightbox{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:9998; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
+    .lightbox.open{ display:flex; }
+    .lightbox img{ max-width:100%; max-height:100%; border-radius:10px; }
     .bubble img.gif{ display:block; max-width:260px; max-height:260px; border-radius:12px; }
     .bubble .time{ font-size:10.5px; color:var(--muted); text-align:right; margin-top:2px; }
     .acts{ position:absolute; top:calc(100% + 4px); z-index:6; display:none; align-items:center; gap:2px; padding:3px 6px; background:var(--panel-2); border:1px solid var(--line); border-radius:999px; box-shadow:var(--shadow-lg); white-space:nowrap; }
@@ -242,6 +252,7 @@
       .bubble{ max-width:84%; }
       .bubble img.gif{ max-width:200px; max-height:200px; }
       .bubble .stk{ font-size:64px; }
+      .bubble img.chat-img{ max-width:230px; max-height:260px; }
       .input-area{ padding:8px 10px calc(8px + env(safe-area-inset-bottom)); gap:8px; }
       .tool-btn{ width:40px; height:40px; }
       .input-area input{ font-size:16px; min-width:0; }
@@ -278,6 +289,7 @@
       <a id="navAvatar" class="nav-avatar" href="profile.html"></a>
     </div>
   </nav>
+  <div class="lightbox" id="lightbox"><img id="lbImg" alt=""></div>
   <div class="notif-panel" id="notifPanel"></div>
 
   <div class="app-shell">
@@ -327,6 +339,8 @@
           <div class="p-body" id="pBody"></div>
         </div>
         <button type="button" class="tool-btn" id="pickerBtn" title="Emoji / Sticker / GIF">😊</button>
+        <button type="button" class="tool-btn" id="attachBtn" title="Rasm yoki fayl" data-i18n-title="att.title">📎</button>
+        <input type="file" id="attachFile" style="display:none" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.md,.json,.zip,.rar,.7z,.py,.js,.css,.html,.java,.cpp,.c">
         <input type="text" id="myInput" placeholder="Xabar yozing..." data-i18n-placeholder="chat.placeholder" onkeydown="if(event.key==='Enter'){ sendMessage(); }">
         <button class="btn primary" onclick="sendMessage()" data-i18n="chat.send">Yuborish</button>
       </div>
@@ -521,7 +535,7 @@
           } else { const sp = document.createElement('div'); sp.className = 'av-spacer'; row.appendChild(sp); }
         }
         row.dataset.mid = msg.id;
-        const bub = document.createElement('div'); bub.className = 'bubble' + (type !== 'text' ? ' media' : '');
+        const bub = document.createElement('div'); bub.className = 'bubble' + (type !== 'text' && type !== 'file' ? ' media' : '');
         if (!mine && !sameAsPrev) {
           const who = document.createElement('a'); who.className = 'who'; who.href = 'profile.html?user=' + encodeURIComponent(nick); who.textContent = dispName;
           bub.appendChild(who); bub.appendChild(document.createElement('br'));
@@ -536,6 +550,18 @@
         if (type === 'gif' && okGif(msg.gif)) {
           const img = document.createElement('img'); img.className = 'gif'; img.src = okGif(msg.gif); img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.alt = 'GIF';
           bub.appendChild(img);
+        } else if (type === 'image' && typeof msg.image === 'string' && PHOTO_RE.test(msg.image)) {
+          const im = document.createElement('img'); im.className = 'chat-img'; im.src = msg.image; im.alt = ''; im.onclick = ev => { ev.stopPropagation(); openLightbox(msg.image); };
+          bub.appendChild(im);
+        } else if (type === 'file' && msg.fileId) {
+          const fc = document.createElement('div'); fc.className = 'filecard';
+          const ic = document.createElement('div'); ic.className = 'fi'; ic.textContent = '📄';
+          const info = document.createElement('div');
+          const fn = document.createElement('div'); fn.className = 'fn'; fn.textContent = String(msg.fileName || '').slice(0, 120);
+          const fs = document.createElement('div'); fs.className = 'fs'; fs.textContent = fmtSize(msg.fileSize);
+          info.append(fn, fs);
+          const db2 = document.createElement('button'); db2.type = 'button'; db2.textContent = tr('att.dl'); db2.onclick = ev => { ev.stopPropagation(); downloadFile(msg, db2); };
+          fc.append(ic, info, db2); bub.appendChild(fc);
         } else if (type === 'sticker') {
           const s = document.createElement('div'); s.className = 'stk'; s.textContent = String(msg.sticker || '').slice(0, 16); bub.appendChild(s);
         } else {
@@ -597,6 +623,8 @@
       const t = m.type || 'text';
       if (t === 'gif') return tr('chat.gifLabel');
       if (t === 'sticker') return String(m.sticker || '').slice(0, 16);
+      if (t === 'image') return tr('att.imageLabel');
+      if (t === 'file') return '📎 ' + String(m.fileName || '').slice(0, 60);
       return String(m.text || '').slice(0, 80);
     }
     function setReply(msg, nick){
@@ -1087,14 +1115,18 @@
     }
 
     IC.extend({
-      uz: { 'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
+      uz: { 'att.title': "Rasm yoki fayl yuborish", 'att.imageLabel': "🖼 Rasm", 'att.dl': "Yuklab olish", 'att.dlFail': "Yuklab bo'lmadi: ",
+            'att.badType': "Bu fayl turi qabul qilinmaydi. Ruxsat: rasm, PDF, Office hujjatlari, TXT, ZIP va kod fayllari.", 'att.tooBig': "Fayl juda katta (eng ko'pi bilan 600 KB).", 'att.imgFail': "Rasmni qayta ishlab bo'lmadi.",
+            'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
             'pg.copied': "Taklif havolasi nusxalandi! Uni do'stlaringizga yuboring:", 'pg.copyFail': "Havolani qo'lda nusxalang:", 'pg.adminNote': "Eslatma: adminlar barcha guruhlarni ko'ra oladi.",
             'pg.leaveConfirm': "Guruhdan chiqasizmi?", 'pg.notFound': "Guruh topilmadi yoki havola yaroqsiz.", 'pg.members': "a'zo", 'pg.createFail': "Guruh yaratilmadi: ",
             'blocked.msg': "Hisobingiz bloklangan — xabar yubora olmaysiz.", 'blocked.reason': "Sabab:", 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
             'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
             'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
             'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
-      en: { 'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
+      en: { 'att.title': "Send an image or file", 'att.imageLabel': "🖼 Image", 'att.dl': "Download", 'att.dlFail': "Could not download: ",
+            'att.badType': "This file type isn't allowed. Allowed: images, PDF, Office documents, TXT, ZIP and code files.", 'att.tooBig': "The file is too large (600 KB max).", 'att.imgFail': "Could not process the image.",
+            'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
             'pg.copied': "Invite link copied! Send it to your friends:", 'pg.copyFail': "Copy the link manually:", 'pg.adminNote': "Note: admins can see all groups.",
             'pg.leaveConfirm': "Leave this group?", 'pg.notFound': "Group not found or the link is not valid.", 'pg.members': "members", 'pg.createFail': "Could not create the group: ",
             'blocked.msg': "Your account is blocked — you can't send messages.", 'blocked.reason': "Reason:", 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
@@ -1102,6 +1134,67 @@
             'pres.online': "online", 'pres.seen': "last seen", 'pres.justNow': "just now", 'pres.min': "min ago", 'pres.hr': "h ago", 'pres.day': "d ago",
             'typing.one': "is typing...", 'typing.many': "are typing...", 'typing.people': "people are typing..." }
     });
+
+    // ---------- Rasm va fayl yuborish ----------
+    const FILE_EXT = ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv','md','json','zip','rar','7z','py','js','css','html','java','cpp','c'];
+    const MAX_FILE = 600 * 1024;   // base64 bo'lgach ~800 KB: Firestore hujjat chegarasi (1 MB) ichida
+    const attachBtn = document.getElementById('attachBtn');
+    const attachFile = document.getElementById('attachFile');
+    const lightboxEl = document.getElementById('lightbox');
+
+    function fmtSize(n){ n = Number(n) || 0; return n < 1024 ? n + ' B' : (n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'); }
+    function safeName(n){ return String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120); }
+    function openLightbox(src){ document.getElementById('lbImg').src = src; lightboxEl.classList.add('open'); }
+    lightboxEl.addEventListener('click', () => lightboxEl.classList.remove('open'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') lightboxEl.classList.remove('open'); });
+
+    function filesRef(){ return db.collection(currentThread.type === 'dm' ? 'dms' : 'groups').doc(currentThread.id).collection('files'); }
+    function readDataUrl(file){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('read')); fr.readAsDataURL(file); }); }
+    // Rasmni kichraytirib, JPEG matn ko'rinishiga o'tkazish (~200 KB gacha)
+    async function compressImage(file){
+      const src = await readDataUrl(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; });
+      for (const maxW of [900, 720, 560, 420]) {
+        const k = Math.min(1, maxW / img.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        for (const q of [0.72, 0.6, 0.5]) { const out = c.toDataURL('image/jpeg', q); if (out.length <= 200000) return out; }
+      }
+      throw new Error('big');
+    }
+    async function sendAttachment(file){
+      if (!file || !myUid) return;
+      attachBtn.disabled = true; attachBtn.textContent = '⏳';
+      try {
+        if (file.type && file.type.indexOf('image/') === 0) {
+          let data; try { data = await compressImage(file); } catch (e) { alert(tr('att.imgFail')); return; }
+          await sendPayload({ type: 'image', image: data }, tr('att.imageLabel'));
+        } else {
+          const ext = (file.name.split('.').pop() || '').toLowerCase();
+          if (FILE_EXT.indexOf(ext) === -1) { alert(tr('att.badType')); return; }
+          if (file.size > MAX_FILE) { alert(tr('att.tooBig')); return; }
+          const b64 = (await readDataUrl(file)).split(',')[1] || '';
+          const name = safeName(file.name);
+          const ref = await filesRef().add({ name: name, size: file.size, data: b64, senderUid: myUid, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await sendPayload({ type: 'file', fileId: ref.id, fileName: name, fileSize: file.size }, '📎 ' + name);
+        }
+      } catch (e) { alert(tr('chat.sendFail') + (e.code || e.message)); }
+      finally { attachBtn.disabled = false; attachBtn.textContent = '📎'; }
+    }
+    async function downloadFile(msg, btn){
+      const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳';
+      try {
+        const s = await filesRef().doc(msg.fileId).get(); if (!s.exists) throw new Error('404');
+        const d = s.data(); const bin = atob(d.data); const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([arr], { type: 'application/octet-stream' }));   // hech qachon sahifa sifatida ochilmaydi
+        const a = document.createElement('a'); a.href = url; a.download = safeName(d.name || msg.fileName);
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (e) { alert(tr('att.dlFail') + (e.code || e.message)); }
+      finally { btn.disabled = false; btn.textContent = old; }
+    }
+    attachBtn.addEventListener('click', () => attachFile.click());
+    attachFile.addEventListener('change', () => { const f = attachFile.files[0]; attachFile.value = ''; sendAttachment(f); });
 
     // ---------- Telefon: yon panel (👥) va xabarni bosib o'chirish ----------
     const sidebarEl = document.querySelector('.sidebar');
