@@ -871,7 +871,12 @@
     const pBody = document.getElementById('pBody');
     const pickerBtn = document.getElementById('pickerBtn');
     let pTab = 'emoji', gifTimer = null;
-    function openPicker(open){ pickerEl.classList.toggle('open', open); if (open) renderPicker(); }
+    function openPicker(open){
+      pickerEl.classList.toggle('open', open);
+      // Oldingi urinish xato bilan tugagan bo'lsa, 1 daqiqadan keyin qidiruvga qayta urinamiz
+      if (open && GIPHY_KEY && gifMode === 'link' && !gifManual && Date.now() - gifFailAt > 60000) gifMode = 'search';
+      if (open) renderPicker();
+    }
     function sendMedia(extra, preview){ openPicker(false); sendPayload(extra, preview); }
     function gridOf(cls, items, onPick){
       const g = document.createElement('div'); g.className = cls;
@@ -879,6 +884,7 @@
       return g;
     }
     let gifMode = GIPHY_KEY ? 'search' : 'link';
+    let gifManual = false, gifFailAt = 0;   // gifManual: foydalanuvchi o'zi havola rejimini tanlagan
     const gifCache = {};
     function gifItemsFrom(data){
       return (data.data || []).map(it => ({
@@ -914,7 +920,8 @@
         });
       } catch (e) {
         // Limit tugagan yoki tarmoq xatosi: havola orqali yuborishga o'tamiz
-        gifMode = 'link'; renderPicker(String(e && e.message) === '429' ? tr('gif.limit') : tr('gif.loadFail'));
+        const em = String(e && e.message); gifMode = 'link'; gifFailAt = Date.now();
+        renderPicker(em === '429' ? tr('gif.limit') : (/HTTP (400|401|403)/.test(em) ? tr('gif.badKey') : tr('gif.loadFail') + ' (' + em + ')'));
       }
     }
     function renderPicker(notice){
@@ -929,7 +936,7 @@
         inp.addEventListener('input', () => { clearTimeout(gifTimer); const q = inp.value.trim(); gifTimer = setTimeout(() => { if (q.length === 0 || q.length >= 2) loadGifs(q, box); }, 600); });
         loadGifs('', box);
         const pw = document.createElement('p'); pw.className = 'p-note'; pw.style.textAlign = 'center'; pw.textContent = 'Powered by GIPHY'; pBody.appendChild(pw);
-        const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'p-linkbtn'; lk.textContent = tr('gif.linkMode'); lk.onclick = () => { gifMode = 'link'; renderPicker(); }; pBody.appendChild(lk);
+        const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'p-linkbtn'; lk.textContent = tr('gif.linkMode'); lk.onclick = () => { gifMode = 'link'; gifManual = true; renderPicker(); }; pBody.appendChild(lk);
       } else {
         const bar = document.createElement('div'); bar.className = 'gif-bar';
         const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = tr('gif.urlHint'); bar.appendChild(inp);
@@ -937,7 +944,7 @@
         const note = document.createElement('p'); note.className = 'p-note'; note.textContent = notice || ''; pBody.appendChild(note);
         const go = () => { const u = okGif(inp.value); if (!u) { note.textContent = tr('gif.bad'); return; } sendMedia({ type: 'gif', gif: u }, tr('chat.gifLabel')); };
         btn.onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-        if (GIPHY_KEY) { const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'p-linkbtn'; bk.textContent = tr('gif.searchMode'); bk.onclick = () => { gifMode = 'search'; renderPicker(); }; pBody.appendChild(bk); }
+        if (GIPHY_KEY) { const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'p-linkbtn'; bk.textContent = tr('gif.searchMode'); bk.onclick = () => { gifMode = 'search'; gifManual = false; renderPicker(); }; pBody.appendChild(bk); }
       }
     }
     pickerBtn.addEventListener('click', e => { e.stopPropagation(); openPicker(!pickerEl.classList.contains('open')); });
@@ -1143,7 +1150,7 @@
     }
 
     IC.extend({
-      uz: { 'gif.none': "Hech narsa topilmadi.", 'gif.limit': "Giphy so'rov limiti vaqtincha tugadi. Birozdan keyin urinib ko'ring yoki havola bilan yuboring.", 'gif.linkMode': "🔗 Havola bilan yuborish", 'gif.searchMode': "🔍 Qidirishga qaytish",
+      uz: { 'gif.badKey': "Giphy kaliti qabul qilinmadi. Kalitni tekshiring (firebase-config.js) yoki havola bilan yuboring.", 'gif.none': "Hech narsa topilmadi.", 'gif.limit': "Giphy so'rov limiti vaqtincha tugadi. Birozdan keyin urinib ko'ring yoki havola bilan yuboring.", 'gif.linkMode': "🔗 Havola bilan yuborish", 'gif.searchMode': "🔍 Qidirishga qaytish",
             'att.title': "Rasm yoki fayl yuborish", 'att.imageLabel': "🖼 Rasm", 'att.dl': "Yuklab olish", 'att.dlFail': "Yuklab bo'lmadi: ",
             'att.badType': "Bu fayl turi qabul qilinmaydi. Ruxsat: rasm, PDF, Office hujjatlari, TXT, ZIP va kod fayllari.", 'att.tooBig': "Fayl juda katta (eng ko'pi bilan 600 KB).", 'att.imgFail': "Rasmni qayta ishlab bo'lmadi.",
             'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
@@ -1153,7 +1160,7 @@
             'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
             'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
             'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
-      en: { 'gif.none': "Nothing found.", 'gif.limit': "The Giphy request limit is reached for now. Try again later or send a link.", 'gif.linkMode': "🔗 Send by link", 'gif.searchMode': "🔍 Back to search",
+      en: { 'gif.badKey': "The Giphy key was rejected. Check the key (firebase-config.js) or send a link.", 'gif.none': "Nothing found.", 'gif.limit': "The Giphy request limit is reached for now. Try again later or send a link.", 'gif.linkMode': "🔗 Send by link", 'gif.searchMode': "🔍 Back to search",
             'att.title': "Send an image or file", 'att.imageLabel': "🖼 Image", 'att.dl': "Download", 'att.dlFail': "Could not download: ",
             'att.badType': "This file type isn't allowed. Allowed: images, PDF, Office documents, TXT, ZIP and code files.", 'att.tooBig': "The file is too large (600 KB max).", 'att.imgFail': "Could not process the image.",
             'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
