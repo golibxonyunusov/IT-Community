@@ -143,6 +143,7 @@
     .gif-grid{ columns:2; column-gap:6px; }
     .gif-grid img{ width:100%; margin-bottom:6px; border-radius:8px; cursor:pointer; display:block; }
     .p-note{ color:var(--muted); font-size:12.5px; line-height:1.5; }
+    .p-linkbtn{ background:none; border:none; color:var(--gold); cursor:pointer; font-size:12.5px; padding:6px 0; text-decoration:underline; }
 
     .input-area{
       display:flex; gap:10px; padding:16px 26px; position:relative; align-items:center;
@@ -837,8 +838,9 @@
     }
 
     // ---------- Emoji / Stiker / GIF ----------
-    // GIF qidiruvi uchun bepul Giphy kalit oling (developers.giphy.com) va shu yerga yozing. Bo'sh bo'lsa — havola qo'yish ishlaydi.
-    const GIPHY_KEY = '';
+    // GIF qidiruvi uchun bepul Giphy kalit (developers.giphy.com) kerak: firebase-config.js oxiriga  window.GIPHY_KEY = "KALIT";  deb yozing.
+    // Kalit bo'lmasa yoki limit tugasa — Giphy/Tenor havolasini qo'yib yuborish ishlayveradi.
+    const GIPHY_KEY = (typeof window.GIPHY_KEY === 'string') ? window.GIPHY_KEY.trim() : '';   // firebase-config.js ichida: window.GIPHY_KEY = "...";
     const EMOJIS = ("😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🤫 🙄 😬 😴 😷 🤒 🤕 🤢 🤮 🥴 😵 🤠 😈 👻 💀 🤖 💩 " +
       "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 👋 🤚 🖖 👏 🙌 🤝 🙏 💪 🫶 👀 🧠 " +
       "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💓 💗 💖 💘 💝 ⭐ 🌟 ✨ ⚡ 🔥 💥 💯 ✅ ❌ ❓ ❗ 🎉 🎊 🎁 🏆 🥇 " +
@@ -876,41 +878,66 @@
       items.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.textContent = it; b.onclick = () => onPick(it); g.appendChild(b); });
       return g;
     }
+    let gifMode = GIPHY_KEY ? 'search' : 'link';
+    const gifCache = {};
+    function gifItemsFrom(data){
+      return (data.data || []).map(it => ({
+        thumb: it.images && it.images.fixed_height_small && it.images.fixed_height_small.url,
+        full: it.images && it.images.fixed_height && it.images.fixed_height.url
+      })).filter(x => x.thumb && x.full && okGif(x.thumb) && okGif(x.full));
+    }
+    // Giphy beta kaliti soatiga ~100 so'rov bilan cheklangan va hamma foydalanuvchilar uchun umumiy,
+    // shuning uchun natijalarni xotirada (qidiruv) va brauzerda (trend) saqlaymiz.
+    async function fetchGifs(q){
+      const key = q ? 'q:' + q.toLowerCase() : 'trending';
+      const hit = gifCache[key]; if (hit && Date.now() - hit.t < 600000) return hit.items;
+      if (!q) { try { const s = JSON.parse(localStorage.getItem('ic_gif_trending') || 'null'); if (s && Date.now() - s.t < 1800000 && Array.isArray(s.items)) { gifCache[key] = s; return s.items; } } catch (e) {} }
+      const url = 'https://api.giphy.com/v1/gifs/' + (q ? 'search' : 'trending') + '?api_key=' + encodeURIComponent(GIPHY_KEY) + '&limit=20&rating=g' + (q ? '&q=' + encodeURIComponent(q) : '');
+      const res = await fetch(url);
+      if (res.status === 429) throw new Error('429');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const items = gifItemsFrom(await res.json());
+      gifCache[key] = { t: Date.now(), items: items };
+      if (!q) { try { localStorage.setItem('ic_gif_trending', JSON.stringify(gifCache[key])); } catch (e) {} }
+      return items;
+    }
     async function loadGifs(q, box){
       box.innerHTML = '<p class="p-note">' + tr('chat.loading') + '</p>';
       try {
-        const url = 'https://api.giphy.com/v1/gifs/' + (q ? 'search' : 'trending') + '?api_key=' + encodeURIComponent(GIPHY_KEY) + '&limit=24&rating=g' + (q ? '&q=' + encodeURIComponent(q) : '');
-        const res = await fetch(url); const data = await res.json();
+        const items = await fetchGifs(q);
         box.innerHTML = '';
-        (data.data || []).forEach(it => {
-          const img = document.createElement('img'); img.src = it.images.fixed_height_small.url; img.alt = 'GIF'; img.loading = 'lazy';
-          img.onclick = () => sendMedia({ type: 'gif', gif: it.images.fixed_height.url }, tr('chat.gifLabel'));
+        if (!items.length) { box.innerHTML = '<p class="p-note">' + tr('gif.none') + '</p>'; return; }
+        items.forEach(it => {
+          const img = document.createElement('img'); img.src = it.thumb; img.alt = 'GIF'; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+          img.onclick = () => sendMedia({ type: 'gif', gif: it.full }, tr('chat.gifLabel'));
           box.appendChild(img);
         });
-      } catch (e) { box.innerHTML = '<p class="p-note">' + tr('gif.loadFail') + '</p>'; }
+      } catch (e) {
+        // Limit tugagan yoki tarmoq xatosi: havola orqali yuborishga o'tamiz
+        gifMode = 'link'; renderPicker(String(e && e.message) === '429' ? tr('gif.limit') : tr('gif.loadFail'));
+      }
     }
-    function renderPicker(){
+    function renderPicker(notice){
       document.querySelectorAll('#picker .p-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === pTab));
       pBody.innerHTML = '';
       if (pTab === 'emoji') pBody.appendChild(gridOf('emoji-grid', EMOJIS, e => insertAtCursor(e)));
       else if (pTab === 'sticker') pBody.appendChild(gridOf('sticker-grid', STICKERS, e => sendMedia({ type: 'sticker', sticker: e }, e)));
-      else {
+      else if (gifMode === 'search' && GIPHY_KEY) {
         const bar = document.createElement('div'); bar.className = 'gif-bar';
-        const inp = document.createElement('input'); inp.type = 'text';
-        bar.appendChild(inp); pBody.appendChild(bar);
-        if (GIPHY_KEY) {
-          inp.placeholder = tr('gif.search');
-          const box = document.createElement('div'); box.className = 'gif-grid'; pBody.appendChild(box);
-          inp.addEventListener('input', () => { clearTimeout(gifTimer); gifTimer = setTimeout(() => loadGifs(inp.value.trim(), box), 400); });
-          loadGifs('', box);
-        } else {
-          inp.placeholder = tr('gif.urlHint');
-          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn primary'; btn.textContent = tr('chat.send');
-          const note = document.createElement('p'); note.className = 'p-note';
-          const go = () => { const u = okGif(inp.value); if (!u) { note.textContent = tr('gif.bad'); return; } sendMedia({ type: 'gif', gif: u }, tr('chat.gifLabel')); };
-          btn.onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-          bar.appendChild(btn); pBody.appendChild(note);
-        }
+        const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = tr('gif.search'); bar.appendChild(inp); pBody.appendChild(bar);
+        const box = document.createElement('div'); box.className = 'gif-grid'; pBody.appendChild(box);
+        inp.addEventListener('input', () => { clearTimeout(gifTimer); const q = inp.value.trim(); gifTimer = setTimeout(() => { if (q.length === 0 || q.length >= 2) loadGifs(q, box); }, 600); });
+        loadGifs('', box);
+        const pw = document.createElement('p'); pw.className = 'p-note'; pw.style.textAlign = 'center'; pw.textContent = 'Powered by GIPHY'; pBody.appendChild(pw);
+        const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'p-linkbtn'; lk.textContent = tr('gif.linkMode'); lk.onclick = () => { gifMode = 'link'; renderPicker(); }; pBody.appendChild(lk);
+      } else {
+        const bar = document.createElement('div'); bar.className = 'gif-bar';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = tr('gif.urlHint'); bar.appendChild(inp);
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn primary'; btn.textContent = tr('chat.send'); bar.appendChild(btn); pBody.appendChild(bar);
+        const note = document.createElement('p'); note.className = 'p-note'; note.textContent = notice || ''; pBody.appendChild(note);
+        const go = () => { const u = okGif(inp.value); if (!u) { note.textContent = tr('gif.bad'); return; } sendMedia({ type: 'gif', gif: u }, tr('chat.gifLabel')); };
+        btn.onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        if (GIPHY_KEY) { const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'p-linkbtn'; bk.textContent = tr('gif.searchMode'); bk.onclick = () => { gifMode = 'search'; renderPicker(); }; pBody.appendChild(bk); }
       }
     }
     pickerBtn.addEventListener('click', e => { e.stopPropagation(); openPicker(!pickerEl.classList.contains('open')); });
@@ -1116,7 +1143,8 @@
     }
 
     IC.extend({
-      uz: { 'att.title': "Rasm yoki fayl yuborish", 'att.imageLabel': "🖼 Rasm", 'att.dl': "Yuklab olish", 'att.dlFail': "Yuklab bo'lmadi: ",
+      uz: { 'gif.none': "Hech narsa topilmadi.", 'gif.limit': "Giphy so'rov limiti vaqtincha tugadi. Birozdan keyin urinib ko'ring yoki havola bilan yuboring.", 'gif.linkMode': "🔗 Havola bilan yuborish", 'gif.searchMode': "🔍 Qidirishga qaytish",
+            'att.title': "Rasm yoki fayl yuborish", 'att.imageLabel': "🖼 Rasm", 'att.dl': "Yuklab olish", 'att.dlFail': "Yuklab bo'lmadi: ",
             'att.badType': "Bu fayl turi qabul qilinmaydi. Ruxsat: rasm, PDF, Office hujjatlari, TXT, ZIP va kod fayllari.", 'att.tooBig': "Fayl juda katta (eng ko'pi bilan 600 KB).", 'att.imgFail': "Rasmni qayta ishlab bo'lmadi.",
             'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
             'pg.copied': "Taklif havolasi nusxalandi! Uni do'stlaringizga yuboring:", 'pg.copyFail': "Havolani qo'lda nusxalang:", 'pg.adminNote': "Eslatma: adminlar barcha guruhlarni ko'ra oladi.",
@@ -1125,7 +1153,8 @@
             'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
             'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
             'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
-      en: { 'att.title': "Send an image or file", 'att.imageLabel': "🖼 Image", 'att.dl': "Download", 'att.dlFail': "Could not download: ",
+      en: { 'gif.none': "Nothing found.", 'gif.limit': "The Giphy request limit is reached for now. Try again later or send a link.", 'gif.linkMode': "🔗 Send by link", 'gif.searchMode': "🔍 Back to search",
+            'att.title': "Send an image or file", 'att.imageLabel': "🖼 Image", 'att.dl': "Download", 'att.dlFail': "Could not download: ",
             'att.badType': "This file type isn't allowed. Allowed: images, PDF, Office documents, TXT, ZIP and code files.", 'att.tooBig': "The file is too large (600 KB max).", 'att.imgFail': "Could not process the image.",
             'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
             'pg.copied': "Invite link copied! Send it to your friends:", 'pg.copyFail': "Copy the link manually:", 'pg.adminNote': "Note: admins can see all groups.",

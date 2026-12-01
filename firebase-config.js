@@ -32,3 +32,5 @@ function sanitizeNickname(raw) {
 function nickToEmail(nickname) {
   return sanitizeNickname(nickname) + NICK_DOMAIN;
 }
+
+window.GIPHY_KEY = "M7HEG7TWLX3t3hDg9CSHcKuIf4Uwv4f9";
