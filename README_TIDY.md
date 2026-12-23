@@ -1,5 +1,5 @@
 git add .
-git commit -m "ko'p qoshimchalar"
+git commit -m "gif xatoliklari"
 git push
 
 

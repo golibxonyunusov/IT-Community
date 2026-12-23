@@ -551,6 +551,7 @@
         }
         if (type === 'gif' && okGif(msg.gif)) {
           const img = document.createElement('img'); img.className = 'gif'; img.src = okGif(msg.gif); img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.alt = 'GIF';
+          img.onerror = () => { const a = document.createElement('a'); a.href = img.src; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '🎞 GIF'; a.style.color = 'var(--gold)'; img.replaceWith(a); };
           bub.appendChild(img);
         } else if (type === 'image' && typeof msg.image === 'string' && PHOTO_RE.test(msg.image)) {
           const im = document.createElement('img'); im.className = 'chat-img'; im.src = msg.image; im.alt = ''; im.onclick = ev => { ev.stopPropagation(); openLightbox(msg.image); };
@@ -859,7 +860,7 @@
         if (u.protocol !== 'https:') return null;
         const h = u.hostname.toLowerCase();
         if (h === 'giphy.com' || h === 'www.giphy.com') {
-          const m = u.pathname.match(/^\/gifs\/(?:.*-)?([A-Za-z0-9]+)\/?$/);
+          const m = u.pathname.match(/^\/(?:gifs|stickers|embed)\/(?:.*-)?([A-Za-z0-9]+)\/?$/);
           return m ? 'https://media.giphy.com/media/' + m[1] + '/giphy.gif' : null;
         }
         return (h.endsWith('.giphy.com') || h.endsWith('.tenor.com')) ? u.href : null;
@@ -901,32 +902,45 @@
     async function fetchGifs(q){
       const key = q ? 'q:' + q.toLowerCase() : 'trending';
       const hit = gifCache[key]; if (hit && Date.now() - hit.t < 600000) return hit.items;
-      if (!q) { try { const s = JSON.parse(localStorage.getItem('ic_gif_trending') || 'null'); if (s && Date.now() - s.t < 1800000 && Array.isArray(s.items)) { gifCache[key] = s; return s.items; } } catch (e) {} }
+      if (!q) { try { const s = JSON.parse(localStorage.getItem('ic_gif_trending') || 'null'); if (s && Date.now() - s.t < 1800000 && Array.isArray(s.items) && s.items.length) { gifCache[key] = s; return s.items; } } catch (e) {} }
       // Worker bo'lsa — unga murojaat qilamiz (Giphy kaliti Worker'da), bo'lmasa to'g'ridan-to'g'ri Giphy'ga
       const url = GIF_PROXY
         ? GIF_PROXY + (q ? '?q=' + encodeURIComponent(q) : '')
-        : 'https://api.giphy.com/v1/gifs/' + (q ? 'search' : 'trending') + '?api_key=' + encodeURIComponent(GIPHY_KEY) + '&limit=20&rating=g' + (q ? '&q=' + encodeURIComponent(q) : '');
+        : 'https://api.giphy.com/v1/gifs/' + (q ? 'search' : 'trending') + '?api_key=' + encodeURIComponent(GIPHY_KEY) + '&limit=20&rating=g&bundle=messaging_non_clips' + (q ? '&q=' + encodeURIComponent(q) : '');
       let res;
-      try { res = await fetch(url); } catch (e) { throw new Error('NET'); }   // tarmoq to'sib qo'ygan / uzilgan
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 10000);
+      try { res = await fetch(url, { signal: ctl.signal }); } catch (e) { throw new Error('NET'); } finally { clearTimeout(to); }   // tarmoq to'sib qo'ygan / uzilgan / javob bermagan
       if (res.status === 429) throw new Error('429');
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const items = gifItemsFrom(await res.json());
+      let json; try { json = await res.json(); } catch (e) { throw new Error('BAD_JSON'); }
+      const items = gifItemsFrom(json);
+      if (!items.length) return items;   // bo'sh natijani keshlamaymiz
       gifCache[key] = { t: Date.now(), items: items };
       if (!q) { try { localStorage.setItem('ic_gif_trending', JSON.stringify(gifCache[key])); } catch (e) {} }
       return items;
     }
+    let gifReq = 0;
     async function loadGifs(q, box){
+      const my = ++gifReq;
       box.innerHTML = '<p class="p-note">' + tr('chat.loading') + '</p>';
       try {
         const items = await fetchGifs(q);
+        if (my !== gifReq || !box.isConnected) return;   // eski so'rov yoki oyna yopilgan
         box.innerHTML = '';
         if (!items.length) { box.innerHTML = '<p class="p-note">' + tr('gif.none') + '</p>'; return; }
+        let failed = 0;
         items.forEach(it => {
           const img = document.createElement('img'); img.src = it.thumb; img.alt = 'GIF'; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
           img.onclick = () => sendMedia({ type: 'gif', gif: it.full }, tr('chat.gifLabel'));
+          img.onerror = () => {
+            img.remove(); failed++;
+            // Hamma rasm yuklanmasa (media.giphy.com to'silgan) — havola rejimiga o'tamiz
+            if (failed === items.length && box.isConnected) { gifMode = 'link'; gifFailAt = Date.now(); renderPicker(tr('gif.net')); }
+          };
           box.appendChild(img);
         });
       } catch (e) {
+        if (my !== gifReq || !box.isConnected) return;
         // Limit tugagan yoki tarmoq xatosi: havola orqali yuborishga o'tamiz
         const em = String(e && e.message); gifMode = 'link'; gifFailAt = Date.now();
         renderPicker(em === '429' ? tr('gif.limit') : (em === 'NET' ? tr('gif.net') : (/HTTP (400|401|403)/.test(em) ? tr('gif.badKey') : tr('gif.loadFail') + ' (' + em + ')')));
