@@ -34,4 +34,4 @@ function nickToEmail(nickname) {
 }
 
 // GIF qidiruvi uchun Giphy kaliti (ochiq kalit: u brauzerda ishlatiladi, parol emas).
-window.GIPHY_KEY = "M7HEG7TWLX3t3hDg9CSHcKuIf4Uwv4f9";
+window.GIPHY_KEY = "https://silent-leaf-63ba.golibxonyunusov9.workers.dev/";
