@@ -943,7 +943,7 @@
         if (my !== gifReq || !box.isConnected) return;
         // Limit tugagan yoki tarmoq xatosi: havola orqali yuborishga o'tamiz
         const em = String(e && e.message); gifMode = 'link'; gifFailAt = Date.now();
-        renderPicker(em === '429' ? tr('gif.limit') : (em === 'NET' ? tr('gif.net') : (/HTTP (400|401|403)/.test(em) ? tr('gif.badKey') : tr('gif.loadFail') + ' (' + em + ')')));
+        renderPicker(em === '429' ? tr('gif.limit') : (em === 'NET' ? tr('gif.net') : (!GIF_PROXY && /HTTP (400|401|403)/.test(em) ? tr('gif.badKey') : tr('gif.loadFail') + ' (' + em + ')')));
       }
     }
     function renderPicker(notice){

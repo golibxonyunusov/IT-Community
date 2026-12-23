@@ -7,28 +7,36 @@
 //  - faqat sizning saytingizdan chaqirish mumkin (ALLOWED_ORIGIN).
 // ============================================================
 const GIPHY_KEY = "M7HEG7TWLX3t3hDg9CSHcKuIf4Uwv4f9";
-const ALLOWED_ORIGIN = "https://golibxonyunusov.github.io";   // saytingiz manzili (yo'lsiz)
+// Ruxsat etilgan manzillar: sayt (GitHub Pages), Android ilovasi (Capacitor) va Windows ilovasi (Electron, file:// -> "null")
+const ALLOWED_ORIGINS = [
+  "https://golibxonyunusov.github.io",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  "null",
+];
 
 export default {
   async fetch(request, env, ctx) {
     const key = env.GIPHY_KEY || GIPHY_KEY;
-    const allowed = env.ALLOWED_ORIGIN || ALLOWED_ORIGIN;
     const origin = request.headers.get("Origin") || "";
+    const isAllowed = !origin || ALLOWED_ORIGINS.includes(origin);
     const cors = {
-      "Access-Control-Allow-Origin": origin === allowed ? origin : allowed,
+      "Access-Control-Allow-Origin": isAllowed && origin ? origin : ALLOWED_ORIGINS[0],
       "Access-Control-Allow-Methods": "GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin",
     };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "GET") return json({ error: "method not allowed" }, 405, cors);
-    if (origin && origin !== allowed) return json({ error: "origin not allowed" }, 403, cors);
+    if (!isAllowed) return json({ error: "origin not allowed" }, 403, cors);
 
     const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 60);
     const api = new URL("https://api.giphy.com/v1/gifs/" + (q ? "search" : "trending"));
     api.searchParams.set("api_key", key);
     api.searchParams.set("limit", "20");
     api.searchParams.set("rating", "g");
+    api.searchParams.set("bundle", "messaging_non_clips");
     if (q) api.searchParams.set("q", q);
 
     // Kesh kaliti (Giphy kalitisiz)
