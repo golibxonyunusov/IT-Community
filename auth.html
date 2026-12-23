@@ -183,6 +183,23 @@
     .auth-panel{padding:24px}
   }
 
+  /* ---------- Yuklab olish ---------- */
+  .dl-box{margin-bottom:18px}
+  .dl-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px;font-weight:600}
+  .dl-row{display:flex;gap:10px}
+  .dl-btn{
+    flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:12px 8px;border-radius:12px;text-decoration:none;cursor:pointer;
+    background:var(--panel);border:1px solid var(--line);color:var(--text);
+    font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;line-height:1.2;text-align:center;
+    transition:transform .12s ease, border-color .15s ease, background .15s ease;
+  }
+  .dl-btn:hover{transform:translateY(-2px);border-color:var(--gold);background:var(--panel-2)}
+  .dl-btn svg{width:18px;height:18px;flex:none;fill:currentColor}
+  .dl-btn.win svg{color:#4cc2ff}
+  .dl-btn.and svg{color:var(--mint)}
+  @media (max-width:380px){.dl-row{flex-direction:column}}
+
   /* ---------- Buyurtma berish ---------- */
   .order-open-btn{
     width:100%;padding:14px;margin-bottom:14px;border-radius:12px;cursor:pointer;
@@ -282,6 +299,33 @@
     <div class="auth-panel">
       <div class="auth-card">
         <button type="button" class="order-open-btn" onclick="openOrder()">🛒 Buyurtma berish</button>
+        <div class="dl-box" id="dlBox">
+          <p class="dl-title">Ilovani yuklab oling</p>
+          <div class="dl-row">
+            <a class="dl-btn win" id="dlWin" href="#" download>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3v-6zm8.5-1.2L21 3v8.5h-9.5V4.3zM3 12.5h7.5v7L3 18.5v-6zm8.5 0H21V21l-9.5-1.3v-7.2z"/></svg>
+              <span>Download for Windows</span>
+            </a>
+            <a class="dl-btn and" id="dlAnd" href="#" download>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.5l1.6-2.8a.4.4 0 00-.7-.4l-1.6 2.8A9.8 9.8 0 0012 8c-1.7 0-3.3.4-4.9 1.1L5.5 6.3a.4.4 0 00-.7.4l1.6 2.8C3.6 11 2 13.3 2 16h20c0-2.7-1.6-5-4.4-6.5zM8.5 13.5a.9.9 0 110-1.8.9.9 0 010 1.8zm7 0a.9.9 0 110-1.8.9.9 0 010 1.8z"/></svg>
+              <span>Download for Android</span>
+            </a>
+          </div>
+        </div>
+        <script>
+          (function(){
+            // Fayllar GitHub Releases da turadi (repo ochiq - public - bo'lishi kerak)
+            var WIN_URL = "https://github.com/golibxonyunusov/IT-Community/releases/latest/download/IT-Community-Windows.zip";
+            var AND_URL = "https://github.com/golibxonyunusov/IT-Community/releases/latest/download/IT-Community-Android.zip";
+            var inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+                     || /Electron/i.test(navigator.userAgent);
+            var box = document.getElementById('dlBox');
+            if (inApp) { box.style.display = 'none'; return; }
+            document.getElementById('dlWin').href = WIN_URL;
+            document.getElementById('dlAnd').href = AND_URL;
+          })();
+        </script>
+
         <div class="tabs">
           <button id="tabLogin" class="active" onclick="switchTab('login')">Kirish</button>
           <button id="tabRegister" onclick="switchTab('register')">Ro'yxatdan o'tish</button>

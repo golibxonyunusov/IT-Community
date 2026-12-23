@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="doc.title">Chat — IT-Community</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="theme.css?v=3">
+  <script src="site.js?v=4"></script>
+  <style>
+    body{ display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden; }
+
+    .app-shell{ flex:1; display:flex; min-height:0; }
+
+    /* ---------- Sidebar ---------- */
+    .sidebar{
+      width:230px;
+      flex-shrink:0;
+      background:var(--panel);
+      border-right:1px solid var(--line);
+      padding:22px 14px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      overflow-y:auto;
+    }
+    .sidebar .side-label{ color:var(--muted); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:0 6px 4px; }
+    .sidebar .btn{
+      width:100%;
+      justify-content:flex-start;
+      background:var(--panel-2);
+      color:var(--text);
+      border:1px solid var(--line);
+      font-weight:600;
+      text-align:left;
+    }
+    .sidebar .btn:hover{ border-color:rgba(255,212,0,0.4); transform:none; box-shadow:none; }
+    .sidebar .btn.active{ background:var(--gold); color:#0b1220; border-color:var(--gold); }
+    .sidebar .group-list{ display:flex; flex-direction:column; gap:8px; }
+
+    .people-search{
+      width:100%; padding:9px 11px; border-radius:9px; border:1px solid var(--line);
+      background:var(--panel-2); color:var(--text); outline:none; font-size:13px;
+      font-family:'Inter',sans-serif; margin-bottom:6px;
+    }
+    .people-search:focus{ border-color:var(--gold); }
+    .people-results{ display:flex; flex-direction:column; gap:6px; margin-bottom:6px; }
+    .people-result{
+      display:flex; align-items:center; justify-content:space-between; gap:8px;
+      padding:8px 10px; border-radius:8px; background:var(--panel-2); border:1px solid var(--line);
+      font-size:13px;
+    }
+    .people-result button{
+      border:none; background:var(--gold); color:#0b1220; border-radius:7px;
+      padding:4px 9px; font-size:12px; font-weight:700; cursor:pointer;
+    }
+    .people-empty{ color:var(--muted); font-size:12px; padding:4px 6px; }
+
+    /* ---------- Chat area ---------- */
+    .chat-container{ flex:1; display:flex; flex-direction:column; min-width:0; }
+
+    .group-title{
+      padding:14px 26px;
+      border-bottom:1px solid var(--line);
+      background:var(--overlay-soft);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .group-title .name{
+      font-family:'Space Grotesk',sans-serif;
+      font-weight:600;
+      font-size:16px;
+    }
+    .group-title .mode-toggle{ display:flex; gap:8px; }
+    .group-title .mode-toggle .btn{ padding:8px 14px; font-size:13px; }
+
+    .chat-box{ flex:1; padding:16px 26px; overflow-y:auto; display:flex; flex-direction:column; gap:3px; }
+    .chat-box .empty{ color:var(--muted); font-size:14px; }
+
+    .day-sep{ align-self:center; background:var(--panel); border:1px solid var(--line); color:var(--muted); font-size:12px; padding:3px 12px; border-radius:999px; margin:12px 0 6px; }
+    .row{ display:flex; gap:8px; align-items:flex-end; }
+    .row.first{ margin-top:8px; }
+    .row.me{ flex-direction:row-reverse; }
+    .av{ width:36px; height:36px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:#fff; background-size:cover; background-position:center; text-decoration:none; }
+    .av-spacer{ width:36px; flex:none; }
+    .bubble{ position:relative; max-width:min(560px,78%); padding:7px 12px 5px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
+    .row:not(.me) .bubble{ border-bottom-left-radius:4px; }
+    .row.me .bubble{ background:rgba(255,212,0,0.15); border-color:rgba(255,212,0,0.35); border-bottom-right-radius:4px; }
+    .bubble.media{ background:transparent; border:none; padding:0; }
+    .bubble .who{ display:inline-block; font-size:12.5px; font-weight:700; color:var(--gold); text-decoration:none; margin-bottom:2px; }
+    .bubble .txt{ line-height:1.45; word-wrap:break-word; white-space:pre-wrap; }
+    .bubble .stk{ font-size:84px; line-height:1.1; }
+    .bubble img.chat-img{ display:block; max-width:300px; max-height:320px; border-radius:12px; cursor:zoom-in; }
+    .filecard{ display:flex; align-items:center; gap:12px; min-width:220px; padding:2px 0 4px; }
+    .filecard .fi{ font-size:30px; line-height:1; }
+    .filecard .fn{ font-weight:600; font-size:14px; word-break:break-all; }
+    .filecard .fs{ font-size:12px; color:var(--muted); }
+    .filecard button{ margin-left:auto; flex:none; background:var(--gold); color:#0b1220; border:none; border-radius:8px; padding:7px 11px; font-weight:700; font-size:12.5px; cursor:pointer; }
+    .filecard button:disabled{ opacity:.6; }
+    .lightbox{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.88); z-index:9998; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
+    .lightbox.open{ display:flex; }
+    .lightbox img{ max-width:100%; max-height:100%; border-radius:10px; }
+    .bubble img.gif{ display:block; max-width:260px; max-height:260px; border-radius:12px; }
+    .bubble .time{ font-size:10.5px; color:var(--muted); text-align:right; margin-top:2px; }
+    .acts{ position:absolute; top:calc(100% + 4px); z-index:6; display:none; align-items:center; gap:2px; padding:3px 6px; background:var(--panel-2); border:1px solid var(--line); border-radius:999px; box-shadow:var(--shadow-lg); white-space:nowrap; }
+    .row:not(.me) .acts{ left:0; } .row.me .acts{ right:0; }
+    .acts button{ background:none; border:none; cursor:pointer; font-size:19px; padding:3px 5px; border-radius:8px; line-height:1; color:var(--text); }
+    .acts button:hover{ background:rgba(255,255,255,0.1); }
+    .quote{ border-left:3px solid var(--gold); background:rgba(255,255,255,0.06); border-radius:6px; padding:4px 8px; margin-bottom:5px; cursor:pointer; max-width:100%; }
+    .quote b{ display:block; color:var(--gold); font-size:12px; }
+    .quote span{ display:block; color:var(--muted); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px; }
+    .bubble.media .quote{ background:var(--panel); }
+    .reacts{ display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+    .react{ background:rgba(255,255,255,0.08); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:2px 8px; font-size:13px; cursor:pointer; }
+    .react.mine{ background:rgba(255,212,0,0.2); border-color:rgba(255,212,0,0.55); }
+    .row.flash .bubble{ animation:flash 1.2s ease; }
+    @keyframes flash{ 0%,60%{ box-shadow:0 0 0 3px rgba(255,212,0,0.55); } 100%{ box-shadow:none; } }
+    .reply-bar{ align-items:center; gap:10px; padding:8px 26px; background:var(--overlay-soft); border-top:1px solid var(--line); }
+    .reply-bar .rb-text{ flex:1; min-width:0; border-left:3px solid var(--gold); padding-left:10px; font-size:13px; }
+    .reply-bar .rb-text b{ display:block; color:var(--gold); }
+    .reply-bar .rb-text span{ display:block; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .reply-bar button{ background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:4px 8px; }
+    @media (hover:hover){ .bubble:hover .acts{ display:flex; } }
+    .nav-avatar{ display:none; width:38px; height:38px; border-radius:50%; border:2px solid var(--gold); align-items:center; justify-content:center; font-weight:700; font-size:14px; color:#fff; text-decoration:none; background-size:cover; background-position:center; flex-shrink:0; }
+    .tool-btn{ width:44px; height:44px; flex:none; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:20px; cursor:pointer; }
+    .tool-btn:hover{ border-color:var(--gold); }
+    .picker{ position:absolute; left:26px; bottom:calc(100% + 8px); width:360px; max-width:calc(100vw - 32px); height:340px; background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-lg); display:none; flex-direction:column; overflow:hidden; z-index:60; }
+    .picker.open{ display:flex; }
+    .p-tabs{ display:flex; border-bottom:1px solid var(--line); }
+    .p-tabs button{ flex:1; padding:10px; background:none; border:none; color:var(--muted); font-weight:700; font-size:14px; cursor:pointer; }
+    .p-tabs button.on{ color:var(--gold); box-shadow:inset 0 -2px 0 var(--gold); }
+    .p-body{ flex:1; overflow-y:auto; padding:10px; }
+    .emoji-grid{ display:grid; grid-template-columns:repeat(8,1fr); gap:2px; }
+    .sticker-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+    .emoji-grid button, .sticker-grid button{ background:none; border:none; border-radius:8px; cursor:pointer; padding:4px; font-size:22px; }
+    .sticker-grid button{ font-size:44px; }
+    .emoji-grid button:hover, .sticker-grid button:hover{ background:var(--panel-2); }
+    .gif-bar{ display:flex; gap:6px; margin-bottom:8px; }
+    .gif-bar input{ flex:1; padding:9px 11px; border-radius:9px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); outline:none; font-size:13px; }
+    .gif-grid{ columns:2; column-gap:6px; }
+    .gif-grid img{ width:100%; margin-bottom:6px; border-radius:8px; cursor:pointer; display:block; }
+    .p-note{ color:var(--muted); font-size:12.5px; line-height:1.5; }
+    .p-linkbtn{ background:none; border:none; color:var(--gold); cursor:pointer; font-size:12.5px; padding:6px 0; text-decoration:underline; }
+
+    .input-area{
+      display:flex; gap:10px; padding:16px 26px; position:relative; align-items:center;
+      border-top:1px solid var(--line);
+      background:var(--overlay);
+    }
+    .input-area input{
+      flex:1; padding:13px 16px; border-radius:10px; border:1px solid var(--line);
+      background:var(--panel); color:var(--text); outline:none; font-size:14.5px;
+      font-family:'Inter',sans-serif;
+    }
+    .input-area input:focus{ border-color:var(--gold); }
+
+    /* ---------- Guruh video-chati ---------- */
+    .video-pane{ flex:1; display:flex; flex-direction:column; min-height:0; }
+    .video-pane .video-note{ padding:10px 26px; font-size:12.5px; color:var(--muted); border-bottom:1px solid var(--line); }
+    .video-pane iframe{ flex:1; width:100%; border:0; background:#000; }
+
+    /* ---------- AI widget ---------- */
+    .ai-modal{
+      display:none; flex-direction:column;
+      position:fixed; right:18px; bottom:18px;
+      width:520px; height:640px; min-height:240px; max-height:92vh;
+      background:var(--panel); border:1px solid var(--line);
+      border-radius:14px; overflow:hidden; z-index:9999;
+      box-shadow:var(--shadow-lg);
+      resize:vertical;
+    }
+    .ai-modal.open{ display:flex; }
+    .ai-modal .ai-header{
+      display:flex; align-items:center; justify-content:space-between; flex:none;
+      padding:10px 14px; background:var(--panel-2); color:var(--gold);
+      font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14px;
+    }
+    .ai-head-btns{ display:flex; gap:6px; }
+    .ai-modal .ai-body{ flex:1; min-height:0; background:var(--ai-bg); overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    .ai-modal .btn{ padding:7px 12px; font-size:13px; }
+    .ai-msg{ max-width:88%; padding:10px 13px; border-radius:12px; font-size:13.5px; line-height:1.5; word-wrap:break-word; }
+    .ai-msg.user{ align-self:flex-end; background:var(--gold); color:#0b1220; font-weight:600; white-space:pre-wrap; }
+    .ai-msg.bot{ align-self:flex-start; background:var(--panel); border:1px solid var(--line); color:var(--text); min-width:0; }
+    .ai-msg.bot ul, .ai-msg.bot ol{ margin:0 0 8px; padding-left:22px; }
+    .ai-msg.bot p:last-child{ margin-bottom:0; }
+    .ai-msg.bot.error{ border-color:var(--danger); color:var(--danger-ink); }
+    .ai-msg.typing{ align-self:flex-start; background:var(--panel); border:1px solid var(--line); color:var(--muted); font-style:italic; }
+    .ai-msg code{ background:rgba(255,255,255,0.1); padding:1px 5px; border-radius:5px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; }
+    .code-block{ margin:8px 0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#02101d; }
+    .code-head{ display:flex; justify-content:space-between; align-items:center; padding:5px 10px; background:rgba(255,255,255,0.06); font-size:12px; color:var(--muted); }
+    .code-head button, .ai-actions button{ background:none; border:1px solid var(--line); color:var(--text); border-radius:6px; padding:2px 9px; font-size:12px; cursor:pointer; }
+    .code-head button:hover, .ai-actions button:hover{ border-color:var(--gold); color:var(--gold); }
+    .code-block pre{ margin:0; padding:10px 12px; overflow-x:auto; }
+    .code-block code{ background:none; padding:0; font-size:12.5px; line-height:1.5; white-space:pre; color:#d8e6f5; }
+    .ai-actions{ display:flex; gap:6px; margin-top:8px; }
+    .ai-empty{ color:var(--muted); font-size:13px; text-align:center; margin-top:20px; }
+    .ai-chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:16px; }
+    .ai-chip{ background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:8px 14px; font-size:13px; cursor:pointer; }
+    .ai-chip:hover{ border-color:var(--gold); color:var(--gold); }
+    .ai-input-row{
+      display:flex; gap:8px; padding:10px 14px; align-items:flex-end; flex:none;
+      border-top:1px solid var(--line); background:var(--overlay-soft);
+    }
+    .ai-input-row textarea{
+      flex:1; resize:none; max-height:120px; padding:10px 12px; border-radius:9px; border:1px solid var(--line);
+      background:var(--panel); color:var(--text); outline:none; font-size:13.5px; line-height:1.4;
+      font-family:'Inter',sans-serif;
+    }
+    .ai-input-row textarea:focus{ border-color:var(--gold); }
+
+    .bell{ position:relative; display:none; }
+    .bell-count{ position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:var(--danger); color:#fff; font-size:11px; font-weight:700; display:none; align-items:center; justify-content:center; }
+    .notif-panel{ position:fixed; top:64px; right:12px; width:min(340px, calc(100vw - 24px)); max-height:70vh; max-height:70dvh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow-lg); z-index:95; display:none; }
+    .notif-panel.open{ display:block; }
+    .notif-head{ padding:12px 14px; font-weight:700; border-bottom:1px solid var(--line); }
+    .notif-item{ display:block; width:100%; text-align:left; background:none; border:none; border-bottom:1px solid var(--line); color:var(--text); padding:12px 14px; cursor:pointer; text-decoration:none; font:inherit; }
+    .notif-item:hover{ background:var(--panel-2); }
+    .notif-item b{ display:block; font-size:14px; }
+    .notif-item span{ display:block; color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .notif-empty{ padding:18px 14px; color:var(--muted); font-size:14px; }
+    .sidebar .btn{ position:relative; }
+    .sidebar .btn.has-unread::after{ content:''; position:absolute; right:12px; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--danger); }
+    .block-bar{ display:none; padding:12px 26px; background:rgba(255,107,107,0.12); border-top:1px solid rgba(255,107,107,0.4); color:var(--danger-ink); font-size:14px; line-height:1.5; }
+    body.is-blocked .block-bar{ display:block; }
+    body.is-blocked #inputArea, body.is-blocked #replyBar, body.is-blocked .acts{ display:none !important; }
+    .typing{ display:none; padding:2px 26px 6px; color:var(--muted); font-size:12.5px; }
+    @media(max-width:400px){ .site-nav .nav-right{ gap:4px; } .site-nav .nav-right .btn{ padding:8px 9px; } .icon-btn{ padding:0 7px; } }
+    .pg-tools{ display:none; gap:6px; flex:none; }
+    .pg-tools .btn{ padding:7px 11px; font-size:12.5px; }
+    .side-toggle, .side-backdrop{ display:none; }
+    .bubble.show-acts .acts{ display:flex; }
+    @media(max-width:760px){
+      .sidebar{
+        position:fixed; top:0; bottom:0; left:0; width:82vw; max-width:310px; z-index:90;
+        transform:translateX(-102%); transition:transform .22s ease;
+        padding:18px 14px calc(18px + env(safe-area-inset-bottom)); box-shadow:var(--shadow-lg);
+      }
+      .sidebar.open{ transform:none; }
+      .side-backdrop.show{ display:block; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:85; }
+      .side-toggle{ display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; flex:none; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:18px; cursor:pointer; }
+      .pg-tools{ flex:1 1 100%; }
+      .pg-tools .btn{ flex:1; }
+      .group-title{ padding:10px 12px; flex-wrap:wrap; gap:8px; justify-content:flex-start; }
+      .group-title .name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
+      .group-title .mode-toggle{ flex:1 1 100%; display:flex; gap:8px; }
+      .group-title .mode-toggle .btn{ flex:1; padding:8px 10px; font-size:13px; }
+      .chat-box{ padding:10px; }
+      .row{ gap:6px; }
+      .av, .av-spacer{ width:30px; height:30px; font-size:12px; }
+      .bubble{ max-width:84%; }
+      .bubble img.gif{ max-width:200px; max-height:200px; }
+      .bubble .stk{ font-size:64px; }
+      .bubble img.chat-img{ max-width:230px; max-height:260px; }
+      .input-area{ padding:8px 10px calc(8px + env(safe-area-inset-bottom)); gap:8px; }
+      .tool-btn{ width:40px; height:40px; }
+      .input-area input{ font-size:16px; min-width:0; }
+      .input-area .btn{ padding:11px 14px; }
+      .picker{ position:fixed; left:8px; right:8px; bottom:calc(64px + env(safe-area-inset-bottom)); width:auto; max-width:none; height:min(52dvh,340px); }
+      .video-pane .video-note{ padding:8px 12px; }
+      .reply-bar{ padding:8px 12px; }
+      .typing{ padding:2px 12px 6px; }
+      .block-bar{ padding:12px; }
+      .ai-modal{ left:3vw; right:3vw; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; height:78dvh; max-height:78dvh; resize:none; }
+      .ai-input-row textarea{ font-size:16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="site-nav">
+    <a href="index.html" class="brand" style="display:flex;align-items:center"><img src="logo.png" alt="IT-Community" style="height:40px;width:40px;border-radius:10px;vertical-align:middle;display:block"></a>
+
+    <div class="nav-links">
+      <a href="index.html" id="link-home" class="active" data-i18n="nav.home">Home</a>
+      <a href="web.html" id="link-web" data-i18n="nav.web">Web</a>
+      <a href="Game.html" id="link-game" data-i18n="nav.game">Game</a>
+      <a href="top.html" id="link-top" data-i18n="nav.top">Reyting</a>
+      <a href="help.html" id="link-help"><span data-i18n="nav.help">Help</span><span id="helpBadge" style="display:none; margin-left:5px; background:var(--danger); color:#fff; border-radius:999px; font-size:10.5px; font-weight:700; padding:1px 6px;"></span></a>
+      <a href="orders.html" id="link-orders"><span data-i18n="nav.orders">Buyurtmalar</span><span id="orderBadge" style="display:none; margin-left:5px; background:var(--danger); color:#fff; border-radius:999px; font-size:10.5px; font-weight:700; padding:1px 6px;"></span></a>
+      <a href="myworks.html" id="link-works" data-i18n="nav.works">Ishlarim</a>
+    </div>
+
+    <div class="nav-right">
+      <button type="button" id="bellBtn" class="icon-btn bell" aria-label="Notifications">🔔<span id="bellCount" class="bell-count"></span></button>
+      <a id="adminLink" href="admin.html" class="btn ghost" style="display:none">👑 Admin</a>
+      <button id="loginBtn" class="btn ghost" data-i18n="nav.login">Kirish</button>
+      <button id="logoutBtn" class="btn ghost" style="display:none" data-i18n="nav.logout">Chiqish</button>
+      <a id="navAvatar" class="nav-avatar" href="profile.html"></a>
+    </div>
+  </nav>
+  <div class="lightbox" id="lightbox"><img id="lbImg" alt=""></div>
+  <div class="notif-panel" id="notifPanel"></div>
+
+  <div class="app-shell">
+    <div class="side-backdrop" id="sideBackdrop"></div>
+    <aside class="sidebar">
+      <div class="side-label" data-i18n="side.groups">Guruhlar</div>
+      <div class="group-list" id="groupList">
+        <!-- Guruh tugmalari JS orqali, foydalanuvchi sohasiga qarab qo'shiladi -->
+      </div>
+      <div class="side-label" style="margin-top:8px" data-i18n="side.people">Odamlar</div>
+      <input type="text" id="peopleSearch" class="people-search" placeholder="Nickname qidirish..." data-i18n-placeholder="side.search">
+      <div id="searchResults" class="people-results"></div>
+      <div id="dmList" class="group-list"></div>
+
+      <div class="side-label" style="margin-top:8px" data-i18n="side.tools">Vositalar</div>
+      <button id="btn-ai" class="btn" data-i18n="side.ai">🤖 AI yordamchi</button>
+    </aside>
+
+    <div class="chat-container">
+      <div class="group-title">
+        <button type="button" class="side-toggle" id="sideToggle" aria-label="Chats">👥</button>
+        <span class="name" id="groupTitle">Guruh: Asosiy</span>
+        <span class="pg-tools" id="pgTools"><button type="button" class="btn ghost" id="pgInvite"></button><button type="button" class="btn ghost" id="pgLeave"></button></span>
+        <div class="mode-toggle">
+          <button id="modeChatBtn" class="btn primary" onclick="setMode('chat')" data-i18n="mode.chat">💬 Matnli chat</button>
+          <button id="modeVideoBtn" class="btn ghost" onclick="setMode('video')" data-i18n="mode.video">🎥 Video chat</button>
+        </div>
+      </div>
+
+      <div id="chat" class="chat-box"></div>
+
+      <div class="block-bar" id="blockBar"></div>
+      <div class="typing" id="typingBar"></div>
+
+      <div class="reply-bar" id="replyBar" style="display:none">
+        <div class="rb-text"><b id="rbNick"></b><span id="rbText"></span></div>
+        <button type="button" id="rbClose" aria-label="Cancel">✕</button>
+      </div>
+
+      <div class="input-area" id="inputArea">
+        <div class="picker" id="picker">
+          <div class="p-tabs">
+            <button type="button" data-tab="emoji">😊</button>
+            <button type="button" data-tab="sticker">🎭</button>
+            <button type="button" data-tab="gif">GIF</button>
+          </div>
+          <div class="p-body" id="pBody"></div>
+        </div>
+        <button type="button" class="tool-btn" id="pickerBtn" title="Emoji / Sticker / GIF">😊</button>
+        <button type="button" class="tool-btn" id="attachBtn" title="Rasm yoki fayl" data-i18n-title="att.title">📎</button>
+        <input type="file" id="attachFile" style="display:none" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.md,.json,.zip,.rar,.7z,.py,.js,.css,.html,.java,.cpp,.c">
+        <input type="text" id="myInput" placeholder="Xabar yozing..." data-i18n-placeholder="chat.placeholder" onkeydown="if(event.key==='Enter'){ sendMessage(); }">
+        <button class="btn primary" onclick="sendMessage()" data-i18n="chat.send">Yuborish</button>
+      </div>
+
+      <div class="video-pane" id="videoPane" style="display:none">
+        <div class="video-note" data-i18n="video.note">🎥 Guruh video-chati — shu havolani biladigan har kim qo'shilishi mumkin. Kamera/mikrofon uchun brauzer ruxsat so'raydi.</div>
+        <iframe id="videoFrame" src="about:blank" allow="camera; microphone; fullscreen; display-capture" title="Video chat"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+
+  <script>
+    // ---- Guruhlar: "main" (Asosiy, hammada bor) + foydalanuvchining sohasi ----
+    const tr = IC.t; // tarjima funksiyasi (site.js)
+    const FIELDS = ['web', 'designer', 'app', 'gamer', 'streamer', 'other'];
+    function fieldLabel(k){ return tr('field.' + k); }
+
+    // Hozirgi suhbat: guruh yoki shaxsiy yozishma (DM) — ikkalasi ham Firestore'da, real-time
+    let currentThread = { type: 'group', id: 'main', label: 'Asosiy' };
+    let currentMode = 'chat'; // 'chat' | 'video'
+    let currentField = null;   // foydalanuvchi sohasi (til almashganda sidebar'ni qayta chizish uchun)
+    let lastMessages = null;
+    let replyingTo = null;     // { id, nick, text } — javob berilayotgan xabar
+    let stickBottom = true;    // yangi xabar yuborilganda pastga tushirish   // oxirgi xabarlar (bo'sh holat matnini qayta chizish uchun)
+    let myUid = null;
+    let myPhoto = '';
+    let isAdmin = false;
+    let myDisplay = '';              // profilda yozilgan ko'rinadigan ism (ixtiyoriy)
+    let privateGroups = {};          // id -> { name, ownerUid, members[] }
+    let unsubPrivate = null, pendingOpen = null;
+    let unsubMessages = null;
+    let unsubDMs = null;
+    let dmCache = {}; // dmId -> { otherUid, otherNick }
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('myInput');
+    const inputAreaEl = document.getElementById('inputArea');
+    const videoPaneEl = document.getElementById('videoPane');
+    const videoFrameEl = document.getElementById('videoFrame');
+    const groupTitleEl = document.getElementById('groupTitle');
+    const groupListEl = document.getElementById('groupList');
+    const dmListEl = document.getElementById('dmList');
+    const peopleSearchEl = document.getElementById('peopleSearch');
+    const searchResultsEl = document.getElementById('searchResults');
+    const modeChatBtn = document.getElementById('modeChatBtn');
+    const modeVideoBtn = document.getElementById('modeVideoBtn');
+
+    // Foydalanuvchi nomi Firebase orqali aniqlanadi (pastdagi auth guard'ga qarang)
+    let username = null;
+
+    function groupLabel(id){ if (privateGroups[id]) return '🔒 ' + privateGroups[id].name; return id === 'main' ? tr('group.main') : (FIELDS.indexOf(id) !== -1 ? fieldLabel(id) : id); }
+
+    function clearActive(){
+      document.querySelectorAll('.group-list .btn').forEach(b => b.classList.remove('active'));
+    }
+
+    function renderSidebar(field){
+      groupListEl.innerHTML = '';
+      const groups = [{ id: 'main', label: tr('group.mainBtn') }];
+      // Admin hamma soha guruhlarini ko'radi; oddiy foydalanuvchi faqat o'zinikini
+      (isAdmin ? FIELDS : (field && FIELDS.indexOf(field) !== -1 ? [field] : [])).forEach(f => groups.push({ id: f, label: '💼 ' + fieldLabel(f) }));
+      Object.keys(privateGroups).sort((a, b) => privateGroups[a].name.localeCompare(privateGroups[b].name)).forEach(id => groups.push({ id: id, label: '🔒 ' + privateGroups[id].name }));
+      groups.forEach(g => {
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.id = 'btn-group-' + g.id;
+        btn.textContent = g.label;
+        btn.onclick = () => showGroup(g.id);
+        groupListEl.appendChild(btn);
+      });
+      const nb = document.createElement('button'); nb.className = 'btn ghost'; nb.id = 'btn-new-group'; nb.textContent = tr('pg.new'); nb.onclick = createGroup;
+      groupListEl.appendChild(nb);
+      if (currentThread.type === 'group') { const cur = document.getElementById('btn-group-' + currentThread.id); if (cur) cur.classList.add('active'); }
+      paintUnreadDots();
+    }
+
+    function inviteLink(id){ return location.href.split('?')[0].split('#')[0] + '?join=' + id; }
+    async function copyToClipboard(text){
+      try { await navigator.clipboard.writeText(text); return true; }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove(); return ok; }
+    }
+    async function createGroup(){
+      const raw = prompt(tr('pg.namePrompt'), ''); if (raw === null) return;
+      const name = raw.trim().replace(/[<>]/g, '').slice(0, 40);
+      if (name.length < 2) return;
+      try {
+        const ref = await db.collection('groups').add({ private: true, name: name, ownerUid: myUid, members: [myUid], createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        pendingOpen = ref.id; openPendingGroup(true);
+      } catch (e) { alert(tr('pg.createFail') + (e.code || e.message)); }
+    }
+    function openPendingGroup(showInvite){
+      if (!pendingOpen || !privateGroups[pendingOpen]) return;
+      const id = pendingOpen; pendingOpen = null; showGroup(id); toggleSide(false);
+      if (showInvite) shareInvite(id);
+    }
+    async function shareInvite(id){
+      const link = inviteLink(id); const ok = await copyToClipboard(link);
+      alert((ok ? tr('pg.copied') : tr('pg.copyFail')) + '\n' + link + '\n\n' + tr('pg.adminNote'));
+    }
+    async function leaveGroup(id){
+      if (!privateGroups[id] || !confirm(tr('pg.leaveConfirm'))) return;
+      try { await db.collection('groups').doc(id).update({ members: firebase.firestore.FieldValue.arrayRemove(myUid) }); showGroup('main'); }
+      catch (e) { alert(tr('chat.sendFail') + (e.code || e.message)); }
+    }
+    async function joinGroup(id){
+      try { history.replaceState(null, '', location.href.split('?')[0]); sessionStorage.removeItem('ic_join'); } catch (e) {}
+      try {
+        const ref = db.collection('groups').doc(id); const s = await ref.get();
+        if (!s.exists || s.data().private !== true) { alert(tr('pg.notFound')); return; }
+        if ((s.data().members || []).indexOf(myUid) === -1) await ref.update({ members: firebase.firestore.FieldValue.arrayUnion(myUid) });
+        pendingOpen = id; openPendingGroup(false);
+      } catch (e) { alert(tr('pg.notFound')); }
+    }
+    function listenPrivateGroups(){
+      if (unsubPrivate) unsubPrivate();
+      const col = db.collection('groups');
+      const q = isAdmin ? col.where('private', '==', true) : col.where('members', 'array-contains', myUid);
+      unsubPrivate = q.onSnapshot(snap => {
+        privateGroups = {};
+        snap.forEach(d => { const g = d.data(); if (g.private === true) privateGroups[d.id] = { name: String(g.name || '').slice(0, 40), ownerUid: g.ownerUid, members: Array.isArray(g.members) ? g.members : [] }; });
+        Object.keys(privateGroups).forEach(id => watchLatest('g:' + id, db.collection('groups').doc(id).collection('messages')));
+        renderSidebar(currentField);
+        if (currentThread.type === 'group' && !privateGroups[currentThread.id] && currentThread.id !== 'main' && FIELDS.indexOf(currentThread.id) === -1) showGroup('main');
+        else updateHeader();
+        openPendingGroup(false);
+      }, () => {});
+    }
+    document.getElementById('pgInvite').addEventListener('click', () => { if (privateGroups[currentThread.id]) shareInvite(currentThread.id); });
+    document.getElementById('pgLeave').addEventListener('click', () => leaveGroup(currentThread.id));
+
+    function messagesRef(){
+      if (currentThread.type === 'dm') return db.collection('dms').doc(currentThread.id).collection('messages');
+      return db.collection('groups').doc(currentThread.id).collection('messages');
+    }
+
+    function listenMessages(){
+      if (unsubMessages) unsubMessages();
+      chatEl.innerHTML = '<p class="empty">' + tr('chat.loading') + '</p>';
+      lastMessages = null; setReply(null);
+      evalUnread(threadKey()); listenTyping(); setTimeout(refreshPresence, 0);
+      unsubMessages = messagesRef().orderBy('time', 'asc').limitToLast(200).onSnapshot(snap => {
+        renderMessages(snap.docs.map(d => Object.assign({ id: d.id }, d.data({ serverTimestamps: 'estimate' }))));
+      }, err => {
+        console.error('Xabarlarni o\'qishda xato:', err);
+        chatEl.innerHTML = '<p class="empty">' + tr('chat.loadError') + ' (' + (err.code || 'error') + '). ' + tr('chat.rulesHint') + '</p>';
+      });
+    }
+
+    function msgDate(m){ return m.time && m.time.toDate ? m.time.toDate() : new Date(); }
+    function dayLabel(d){
+      const now = new Date(), y = new Date(); y.setDate(now.getDate() - 1);
+      if (d.toDateString() === now.toDateString()) return tr('chat.today');
+      if (d.toDateString() === y.toDateString()) return tr('chat.yesterday');
+      return d.toLocaleDateString();
+    }
+    function renderMessages(messages) {
+      // Reaksiya kabi o'zgarishlarda o'qib turgan joyingiz sakramasligi uchun: faqat pastda bo'lsangiz pastga tushiramiz
+      const wasNear = lastMessages === null || stickBottom || (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 160);
+      const prevTop = chatEl.scrollTop;
+      lastMessages = messages;
+      chatEl.innerHTML = '';
+      if (messages.length === 0) { chatEl.innerHTML = '<p class="empty">' + tr('chat.empty') + '</p>'; return; }
+      const GAP = 5 * 60000;
+      messages.forEach((msg, i) => {
+        const d = msgDate(msg), prev = messages[i - 1], next = messages[i + 1];
+        const pd = prev ? msgDate(prev) : null, nd = next ? msgDate(next) : null;
+        if (!pd || pd.toDateString() !== d.toDateString()) {
+          const sep = document.createElement('div'); sep.className = 'day-sep'; sep.textContent = dayLabel(d); chatEl.appendChild(sep);
+        }
+        const sameAsPrev = !!prev && pd.toDateString() === d.toDateString() && prev.senderUid === msg.senderUid && (d - pd) < GAP;
+        const sameAsNext = !!next && nd.toDateString() === d.toDateString() && next.senderUid === msg.senderUid && (nd - d) < GAP;
+        const mine = msg.senderUid === myUid;
+        const nick = msg.senderNickname || tr('chat.user');
+        const dispName = msg.senderName || nick;
+        const type = msg.type || 'text';
+
+        const row = document.createElement('div');
+        row.className = 'row' + (mine ? ' me' : '') + (sameAsPrev ? '' : ' first');
+        if (!mine) {
+          if (!sameAsNext) {
+            const av = document.createElement('a'); av.className = 'av';
+            av.href = 'profile.html?user=' + encodeURIComponent(nick); av.title = dispName;
+            paintAvatar(av, dispName, '');
+            userInfo(msg.senderUid).then(u => paintAvatar(av, dispName, u.photo));
+            row.appendChild(av);
+          } else { const sp = document.createElement('div'); sp.className = 'av-spacer'; row.appendChild(sp); }
+        }
+        row.dataset.mid = msg.id;
+        const bub = document.createElement('div'); bub.className = 'bubble' + (type !== 'text' && type !== 'file' ? ' media' : '');
+        if (!mine && !sameAsPrev) {
+          const who = document.createElement('a'); who.className = 'who'; who.href = 'profile.html?user=' + encodeURIComponent(nick); who.textContent = dispName;
+          bub.appendChild(who); bub.appendChild(document.createElement('br'));
+        }
+        if (msg.replyTo && typeof msg.replyTo === 'object') {
+          const q = document.createElement('div'); q.className = 'quote';
+          const qb = document.createElement('b'); qb.textContent = String(msg.replyTo.nick || '').slice(0, 40);
+          const qs = document.createElement('span'); qs.textContent = String(msg.replyTo.text || '').slice(0, 80);
+          q.append(qb, qs); q.onclick = e => { e.stopPropagation(); jumpTo(msg.replyTo.id); };
+          bub.appendChild(q);
+        }
+        if (type === 'gif' && okGif(msg.gif)) {
+          const img = document.createElement('img'); img.className = 'gif'; img.src = okGif(msg.gif); img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; img.alt = 'GIF';
+          bub.appendChild(img);
+        } else if (type === 'image' && typeof msg.image === 'string' && PHOTO_RE.test(msg.image)) {
+          const im = document.createElement('img'); im.className = 'chat-img'; im.src = msg.image; im.alt = ''; im.onclick = ev => { ev.stopPropagation(); openLightbox(msg.image); };
+          bub.appendChild(im);
+        } else if (type === 'file' && msg.fileId) {
+          const fc = document.createElement('div'); fc.className = 'filecard';
+          const ic = document.createElement('div'); ic.className = 'fi'; ic.textContent = '📄';
+          const info = document.createElement('div');
+          const fn = document.createElement('div'); fn.className = 'fn'; fn.textContent = String(msg.fileName || '').slice(0, 120);
+          const fs = document.createElement('div'); fs.className = 'fs'; fs.textContent = fmtSize(msg.fileSize);
+          info.append(fn, fs);
+          const db2 = document.createElement('button'); db2.type = 'button'; db2.textContent = tr('att.dl'); db2.onclick = ev => { ev.stopPropagation(); downloadFile(msg, db2); };
+          fc.append(ic, info, db2); bub.appendChild(fc);
+        } else if (type === 'sticker') {
+          const s = document.createElement('div'); s.className = 'stk'; s.textContent = String(msg.sticker || '').slice(0, 16); bub.appendChild(s);
+        } else {
+          const t = document.createElement('div'); t.className = 'txt'; t.textContent = msg.text; bub.appendChild(t);
+        }
+        const rx = (msg.reactions && typeof msg.reactions === 'object') ? msg.reactions : {};
+        const shown = Object.keys(rx).filter(k => k.length <= 8 && Array.isArray(rx[k]) && rx[k].length).slice(0, 12);
+        if (shown.length) {
+          const rd = document.createElement('div'); rd.className = 'reacts';
+          shown.forEach(e => {
+            const c = document.createElement('button'); c.type = 'button'; c.className = 'react' + (rx[e].indexOf(myUid) !== -1 ? ' mine' : '');
+            c.textContent = e + ' ' + rx[e].length; c.onclick = ev => { ev.stopPropagation(); toggleReaction(msg, e); };
+            rd.appendChild(c);
+          });
+          bub.appendChild(rd);
+        }
+        const tm = document.createElement('div'); tm.className = 'time'; tm.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        bub.appendChild(tm);
+        bub.appendChild(buildActs(msg, dispName, mine || isAdmin));
+        row.appendChild(bub); chatEl.appendChild(row);
+      });
+      chatEl.scrollTop = wasNear ? chatEl.scrollHeight : prevTop;
+      stickBottom = false;
+    }
+
+    async function sendPayload(extra, preview) {
+      if (!myUid) return false;
+      try {
+        const payload = Object.assign({
+          senderUid: myUid, senderNickname: username, senderName: myDisplay || username, text: preview,
+          time: firebase.firestore.FieldValue.serverTimestamp()
+        }, extra || {});
+        if (replyingTo) payload.replyTo = replyingTo;
+        await messagesRef().add(payload);
+        setReply(null); stickBottom = true; stopTyping();
+        if (currentThread.type === 'dm') {
+          await db.collection('dms').doc(currentThread.id).set({
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastMessageText: String(preview).slice(0, 80)
+          }, { merge: true });
+        }
+        return true;
+      } catch (e) {
+        console.error('Yuborishda xato:', e);
+        alert(tr('chat.sendFail') + (e.code || e.message));
+        return false;
+      }
+    }
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+      if (!(await sendPayload({}, text))) inputEl.value = text;
+    }
+
+    // ---------- Javob berish va reaksiyalar ----------
+    const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+    function msgPreview(m){
+      const t = m.type || 'text';
+      if (t === 'gif') return tr('chat.gifLabel');
+      if (t === 'sticker') return String(m.sticker || '').slice(0, 16);
+      if (t === 'image') return tr('att.imageLabel');
+      if (t === 'file') return '📎 ' + String(m.fileName || '').slice(0, 60);
+      return String(m.text || '').slice(0, 80);
+    }
+    function setReply(msg, nick){
+      const bar = document.getElementById('replyBar');
+      if (!msg) { replyingTo = null; bar.style.display = 'none'; return; }
+      replyingTo = { id: msg.id, nick: String(nick).slice(0, 40), text: msgPreview(msg) };
+      document.getElementById('rbNick').textContent = replyingTo.nick;
+      document.getElementById('rbText').textContent = replyingTo.text;
+      bar.style.display = 'flex'; inputEl.focus();
+    }
+    function jumpTo(id){
+      if (!id) return;
+      const row = chatEl.querySelector('[data-mid="' + CSS.escape(String(id)) + '"]');
+      if (!row) return;
+      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1300);
+    }
+    async function toggleReaction(msg, emoji){
+      const has = !!(msg.reactions && Array.isArray(msg.reactions[emoji]) && msg.reactions[emoji].indexOf(myUid) !== -1);
+      const FV = firebase.firestore.FieldValue;
+      try {
+        await messagesRef().doc(msg.id).update(new firebase.firestore.FieldPath('reactions', emoji), has ? FV.arrayRemove(myUid) : FV.arrayUnion(myUid));
+      } catch (e) { alert(tr('chat.reactFail') + (e.code || e.message)); }
+    }
+    function buildActs(msg, nick, canDelete){
+      const box = document.createElement('div'); box.className = 'acts';
+      QUICK.forEach(e => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = e;
+        b.onclick = ev => { ev.stopPropagation(); toggleReaction(msg, e); }; box.appendChild(b);
+      });
+      const rp = document.createElement('button'); rp.type = 'button'; rp.textContent = '↩'; rp.title = tr('chat.reply');
+      rp.onclick = ev => { ev.stopPropagation(); setReply(msg, nick); }; box.appendChild(rp);
+      if (canDelete) {
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = '🗑'; del.title = tr('chat.delete');
+        del.onclick = ev => { ev.stopPropagation(); deleteMessage(msg.id); }; box.appendChild(del);
+      }
+      return box;
+    }
+    document.getElementById('rbClose').addEventListener('click', () => setReply(null));
+
+    async function deleteMessage(id) {
+      try { await messagesRef().doc(id).delete(); }
+      catch (e) { alert(tr('chat.delFail') + (e.code || e.message)); }
+    }
+
+    function videoRoomName(threadId){
+      // Jitsi xona nomi — suhbatga xos, taxmin qilish qiyinroq bo'lishi uchun loyiha nomi bilan birga
+      return 'ITCommunity-' + threadId.replace(/[^a-zA-Z0-9]/g, '');
+    }
+
+    function setMode(mode){
+      currentMode = mode;
+      const isVideo = mode === 'video';
+      modeChatBtn.className = isVideo ? 'btn ghost' : 'btn primary';
+      modeVideoBtn.className = isVideo ? 'btn primary' : 'btn ghost';
+      chatEl.style.display = isVideo ? 'none' : 'flex';
+      inputAreaEl.style.display = isVideo ? 'none' : 'flex';
+      videoPaneEl.style.display = isVideo ? 'flex' : 'none';
+      if (isVideo) setReply(null);
+      if (isVideo) {
+        videoFrameEl.src = 'https://meet.jit.si/' + videoRoomName(currentThread.id) + '#config.prejoinPageEnabled=true';
+      } else {
+        videoFrameEl.src = 'about:blank';
+      }
+    }
+
+    function showGroup(group) {
+      currentThread = { type: 'group', id: group, label: groupLabel(group) };
+      updateHeader();
+      clearActive();
+      const btn = document.getElementById('btn-group-' + group);
+      if (btn) btn.classList.add('active');
+      setMode('chat');
+      listenMessages();
+    }
+
+    function showDM(dmId, otherNick) {
+      currentThread = { type: 'dm', id: dmId, label: otherNick };
+      updateHeader();
+      clearActive();
+      const btn = document.getElementById('btn-dm-' + dmId);
+      if (btn) btn.classList.add('active');
+      setMode('chat');
+      listenMessages();
+    }
+
+    // ---- People: qidirish va shaxsiy yozishma ----
+    async function openDM(otherUid, otherNick) {
+      const dmId = [myUid, otherUid].sort().join('_');
+      try {
+        if (!dmCache[dmId]) {
+          const names = {}; names[myUid] = username; names[otherUid] = otherNick;
+          await db.collection('dms').doc(dmId).set({
+            participants: [myUid, otherUid].sort(),
+            participantNicknames: names,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            lastMessageText: ''
+          }, { merge: true });
+        }
+      } catch (e) {
+        alert(tr('chat.dmFail') + (e.code || e.message));
+        return;
+      }
+      peopleSearchEl.value = '';
+      searchResultsEl.innerHTML = '';
+      showDM(dmId, otherNick);
+    }
+
+    function listenDMs() {
+      if (unsubDMs) unsubDMs();
+      unsubDMs = db.collection('dms').where('participants', 'array-contains', myUid).onSnapshot(snap => {
+        dmCache = {};
+        const items = [];
+        snap.forEach(d => {
+          const data = d.data();
+          const otherUid = (data.participants || []).find(u => u !== myUid);
+          const nick = (data.participantNicknames || {})[otherUid] || tr('chat.user');
+          dmCache[d.id] = { otherUid: otherUid, otherNick: nick };
+          const t = data.updatedAt && data.updatedAt.toMillis ? data.updatedAt.toMillis() : 0;
+          items.push({ id: d.id, nick: nick, t: t, uid: otherUid });
+        });
+        items.sort((a, b) => b.t - a.t);
+        dmListEl.innerHTML = '';
+        items.forEach(it => {
+          const btn = document.createElement('button');
+          btn.className = 'btn' + (currentThread.type === 'dm' && currentThread.id === it.id ? ' active' : '');
+          btn.id = 'btn-dm-' + it.id;
+          btn.textContent = '👤 ' + it.nick; btn.dataset.uid = it.uid || ''; btn.dataset.nick = it.nick;
+          btn.onclick = () => showDM(it.id, it.nick);
+          dmListEl.appendChild(btn);
+          watchLatest('d:' + it.id, db.collection('dms').doc(it.id).collection('messages'));
+        });
+        paintUnreadDots(); paintPresence(); clearTimeout(presTimer); presTimer = setTimeout(refreshPresence, 400);
+      }, err => console.error('DM ro\'yxatida xato:', err));
+    }
+
+    let searchTimer = null;
+    peopleSearchEl.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const term = peopleSearchEl.value.trim().toLowerCase();
+      if (term.length < 2) { searchResultsEl.innerHTML = ''; return; }
+      searchTimer = setTimeout(() => searchPeople(term), 300);
+    });
+
+    async function searchPeople(term) {
+      try {
+        const snap = await db.collection('users')
+          .where('nicknameLower', '>=', term)
+          .where('nicknameLower', '<=', term + '\uf8ff')
+          .limit(8).get();
+        searchResultsEl.innerHTML = '';
+        let shown = 0;
+        snap.forEach(d => {
+          if (d.id === myUid) return;
+          shown++;
+          const data = d.data();
+          const row = document.createElement('div');
+          row.className = 'people-result';
+          const name = document.createElement('span'); name.textContent = data.displayName ? data.displayName + ' (@' + (data.nickname || '') + ')' : '@' + (data.nickname || tr('chat.user'));
+          const btn = document.createElement('button'); btn.textContent = tr('people.write');
+          btn.onclick = () => openDM(d.id, data.nickname || tr('chat.user'));
+          row.appendChild(name); row.appendChild(btn);
+          searchResultsEl.appendChild(row);
+        });
+        if (shown === 0) searchResultsEl.innerHTML = '<div class="people-empty">' + tr('people.none') + '</div>';
+      } catch (e) {
+        searchResultsEl.innerHTML = '<div class="people-empty">' + tr('people.err') + (e.code || e.message) + '</div>';
+      }
+    }
+
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    function updateAuthButtons(nickname){
+      if(nickname){
+        if(loginBtn) loginBtn.style.display = 'none';
+        if(logoutBtn) logoutBtn.style.display = 'inline-flex';
+        paintNav(nickname);
+      } else {
+        if(loginBtn) loginBtn.style.display = 'inline-flex';
+        if(logoutBtn) logoutBtn.style.display = 'none';
+        const na = document.getElementById('navAvatar'); if(na) na.style.display = 'none';
+        const bb = document.getElementById('bellBtn'); if(bb) bb.style.display = 'none';
+      }
+    }
+
+    if(loginBtn){ loginBtn.addEventListener('click', () => { window.location.href = 'auth.html'; }); }
+    if(logoutBtn){ logoutBtn.addEventListener('click', () => { auth.signOut().then(()=>{ localStorage.removeItem('chat_username'); window.location.href = 'auth.html'; }); }); }
+
+    // ---------- Avatarlar: rasm bo'lmasa — ismning bosh harflari va rangli fon ----------
+    const PHOTO_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+    function avatarHue(s){ let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+    function paintAvatar(el, nick, photo){
+      el.style.backgroundColor = 'hsl(' + avatarHue(nick) + ' 55% 42%)';
+      if (photo && PHOTO_RE.test(photo)) { el.style.backgroundImage = 'url("' + photo + '")'; el.textContent = ''; }
+      else { el.style.backgroundImage = ''; el.textContent = String(nick || '?').trim().slice(0, 2).toUpperCase(); }
+    }
+    function paintNav(nick){
+      const a = document.getElementById('navAvatar'); if (!a) return;
+      const bb = document.getElementById('bellBtn'); if (bb) bb.style.display = 'inline-flex';
+      a.style.display = 'inline-flex'; a.href = 'profile.html?user=' + encodeURIComponent(nick); a.title = nick;
+      paintAvatar(a, nick, myPhoto);
+    }
+    const userCache = {};
+    function userInfo(uid){
+      if (uid === myUid) return Promise.resolve({ photo: myPhoto });
+      if (!userCache[uid]) userCache[uid] = db.collection('users').doc(uid).get().then(s => s.exists ? s.data() : {}).catch(() => ({}));
+      return userCache[uid];
+    }
+
+    // ---------- Emoji / Stiker / GIF ----------
+    // GIF qidiruvi ikki yo'l bilan ishlaydi (firebase-config.js ichida sozlanadi):
+    //   1) window.GIF_PROXY = "https://....workers.dev";  — Cloudflare Worker orqali (tavsiya: provayder Giphy'ni to'sib qo'ygan bo'lsa ham ishlaydi, natija keshlanadi)
+    //   2) window.GIPHY_KEY = "KALIT";  — brauzerdan to'g'ridan-to'g'ri Giphy'ga
+    // Kalit bo'lmasa yoki limit tugasa — Giphy/Tenor havolasini qo'yib yuborish ishlayveradi.
+    const GIPHY_KEY = (typeof window.GIPHY_KEY === 'string') ? window.GIPHY_KEY.trim() : '';
+    const GIF_PROXY = (typeof window.GIF_PROXY === 'string') ? window.GIF_PROXY.trim().replace(/\/+$/, '') : '';
+    const GIF_SEARCH = !!(GIF_PROXY || GIPHY_KEY);
+    const EMOJIS = ("😀 😃 😄 😁 😆 😅 😂 🤣 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 😎 🤓 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🤫 🙄 😬 😴 😷 🤒 🤕 🤢 🤮 🥴 😵 🤠 😈 👻 💀 🤖 💩 " +
+      "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 👋 🤚 🖖 👏 🙌 🤝 🙏 💪 🫶 👀 🧠 " +
+      "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💓 💗 💖 💘 💝 ⭐ 🌟 ✨ ⚡ 🔥 💥 💯 ✅ ❌ ❓ ❗ 🎉 🎊 🎁 🏆 🥇 " +
+      "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🦄 🐝 🦋 🍎 🍌 🍉 🍓 🍕 🍔 🍟 🌭 🍿 🍩 🍪 🎂 ☕ 🍵 🥤 🍜 🍣 " +
+      "💻 🖥️ ⌨️ 🖱️ 📱 🎧 🎮 🕹️ 📷 🎬 🎵 🎶 📚 ✏️ 📌 🔑 🔒 💡 🚀 ✈️ 🚗 ⚽ 🏀 🎯 🧩 🌍 🌈 ☀️ 🌙 ⛄").split(' ');
+    const STICKERS = "🥳 😎 😂 🤣 😭 😡 🥰 😍 🤯 🫡 🤝 👍 🔥 💯 ❤️ 🎉 🚀 💻 🤖 👀 🙏 😴 🤔 😱 🏆 ☕ 🍕 🎮 ✅ 💀 🫶 👋".split(' ');
+
+    // Faqat Giphy/Tenor https havolalariga ruxsat (xavfsizlik); Giphy sahifa havolasi to'g'ridan-to'g'ri .gif ga aylantiriladi
+    function okGif(raw){
+      try {
+        const u = new URL(String(raw).trim());
+        if (u.protocol !== 'https:') return null;
+        const h = u.hostname.toLowerCase();
+        if (h === 'giphy.com' || h === 'www.giphy.com') {
+          const m = u.pathname.match(/^\/gifs\/(?:.*-)?([A-Za-z0-9]+)\/?$/);
+          return m ? 'https://media.giphy.com/media/' + m[1] + '/giphy.gif' : null;
+        }
+        return (h.endsWith('.giphy.com') || h.endsWith('.tenor.com')) ? u.href : null;
+      } catch (e) { return null; }
+    }
+    function insertAtCursor(text){
+      const s = inputEl.selectionStart == null ? inputEl.value.length : inputEl.selectionStart;
+      const e = inputEl.selectionEnd == null ? s : inputEl.selectionEnd;
+      inputEl.value = inputEl.value.slice(0, s) + text + inputEl.value.slice(e);
+      const p = s + text.length; inputEl.setSelectionRange(p, p); inputEl.focus();
+    }
+    const pickerEl = document.getElementById('picker');
+    const pBody = document.getElementById('pBody');
+    const pickerBtn = document.getElementById('pickerBtn');
+    let pTab = 'emoji', gifTimer = null;
+    function openPicker(open){
+      pickerEl.classList.toggle('open', open);
+      // Oldingi urinish xato bilan tugagan bo'lsa, 1 daqiqadan keyin qidiruvga qayta urinamiz
+      if (open && GIF_SEARCH && gifMode === 'link' && !gifManual && Date.now() - gifFailAt > 60000) gifMode = 'search';
+      if (open) renderPicker();
+    }
+    function sendMedia(extra, preview){ openPicker(false); sendPayload(extra, preview); }
+    function gridOf(cls, items, onPick){
+      const g = document.createElement('div'); g.className = cls;
+      items.forEach(it => { const b = document.createElement('button'); b.type = 'button'; b.textContent = it; b.onclick = () => onPick(it); g.appendChild(b); });
+      return g;
+    }
+    let gifMode = GIF_SEARCH ? 'search' : 'link';
+    let gifManual = false, gifFailAt = 0;   // gifManual: foydalanuvchi o'zi havola rejimini tanlagan
+    const gifCache = {};
+    function gifItemsFrom(data){
+      return (data.data || []).map(it => ({
+        thumb: it.images && it.images.fixed_height_small && it.images.fixed_height_small.url,
+        full: it.images && it.images.fixed_height && it.images.fixed_height.url
+      })).filter(x => x.thumb && x.full && okGif(x.thumb) && okGif(x.full));
+    }
+    // Giphy beta kaliti soatiga ~100 so'rov bilan cheklangan va hamma foydalanuvchilar uchun umumiy,
+    // shuning uchun natijalarni xotirada (qidiruv) va brauzerda (trend) saqlaymiz.
+    async function fetchGifs(q){
+      const key = q ? 'q:' + q.toLowerCase() : 'trending';
+      const hit = gifCache[key]; if (hit && Date.now() - hit.t < 600000) return hit.items;
+      if (!q) { try { const s = JSON.parse(localStorage.getItem('ic_gif_trending') || 'null'); if (s && Date.now() - s.t < 1800000 && Array.isArray(s.items)) { gifCache[key] = s; return s.items; } } catch (e) {} }
+      // Worker bo'lsa — unga murojaat qilamiz (Giphy kaliti Worker'da), bo'lmasa to'g'ridan-to'g'ri Giphy'ga
+      const url = GIF_PROXY
+        ? GIF_PROXY + (q ? '?q=' + encodeURIComponent(q) : '')
+        : 'https://api.giphy.com/v1/gifs/' + (q ? 'search' : 'trending') + '?api_key=' + encodeURIComponent(GIPHY_KEY) + '&limit=20&rating=g' + (q ? '&q=' + encodeURIComponent(q) : '');
+      let res;
+      try { res = await fetch(url); } catch (e) { throw new Error('NET'); }   // tarmoq to'sib qo'ygan / uzilgan
+      if (res.status === 429) throw new Error('429');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const items = gifItemsFrom(await res.json());
+      gifCache[key] = { t: Date.now(), items: items };
+      if (!q) { try { localStorage.setItem('ic_gif_trending', JSON.stringify(gifCache[key])); } catch (e) {} }
+      return items;
+    }
+    async function loadGifs(q, box){
+      box.innerHTML = '<p class="p-note">' + tr('chat.loading') + '</p>';
+      try {
+        const items = await fetchGifs(q);
+        box.innerHTML = '';
+        if (!items.length) { box.innerHTML = '<p class="p-note">' + tr('gif.none') + '</p>'; return; }
+        items.forEach(it => {
+          const img = document.createElement('img'); img.src = it.thumb; img.alt = 'GIF'; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+          img.onclick = () => sendMedia({ type: 'gif', gif: it.full }, tr('chat.gifLabel'));
+          box.appendChild(img);
+        });
+      } catch (e) {
+        // Limit tugagan yoki tarmoq xatosi: havola orqali yuborishga o'tamiz
+        const em = String(e && e.message); gifMode = 'link'; gifFailAt = Date.now();
+        renderPicker(em === '429' ? tr('gif.limit') : (em === 'NET' ? tr('gif.net') : (/HTTP (400|401|403)/.test(em) ? tr('gif.badKey') : tr('gif.loadFail') + ' (' + em + ')')));
+      }
+    }
+    function renderPicker(notice){
+      document.querySelectorAll('#picker .p-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === pTab));
+      pBody.innerHTML = '';
+      if (pTab === 'emoji') pBody.appendChild(gridOf('emoji-grid', EMOJIS, e => insertAtCursor(e)));
+      else if (pTab === 'sticker') pBody.appendChild(gridOf('sticker-grid', STICKERS, e => sendMedia({ type: 'sticker', sticker: e }, e)));
+      else if (gifMode === 'search' && GIF_SEARCH) {
+        const bar = document.createElement('div'); bar.className = 'gif-bar';
+        const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = tr('gif.search'); bar.appendChild(inp); pBody.appendChild(bar);
+        const box = document.createElement('div'); box.className = 'gif-grid'; pBody.appendChild(box);
+        inp.addEventListener('input', () => { clearTimeout(gifTimer); const q = inp.value.trim(); gifTimer = setTimeout(() => { if (q.length === 0 || q.length >= 2) loadGifs(q, box); }, 600); });
+        loadGifs('', box);
+        const pw = document.createElement('p'); pw.className = 'p-note'; pw.style.textAlign = 'center'; pw.textContent = 'Powered by GIPHY'; pBody.appendChild(pw);
+        const lk = document.createElement('button'); lk.type = 'button'; lk.className = 'p-linkbtn'; lk.textContent = tr('gif.linkMode'); lk.onclick = () => { gifMode = 'link'; gifManual = true; renderPicker(); }; pBody.appendChild(lk);
+      } else {
+        const bar = document.createElement('div'); bar.className = 'gif-bar';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = tr('gif.urlHint'); bar.appendChild(inp);
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn primary'; btn.textContent = tr('chat.send'); bar.appendChild(btn); pBody.appendChild(bar);
+        const note = document.createElement('p'); note.className = 'p-note'; note.textContent = notice || ''; pBody.appendChild(note);
+        const go = () => { const u = okGif(inp.value); if (!u) { note.textContent = tr('gif.bad'); return; } sendMedia({ type: 'gif', gif: u }, tr('chat.gifLabel')); };
+        btn.onclick = go; inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        if (GIF_SEARCH) { const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'p-linkbtn'; bk.textContent = tr('gif.searchMode'); bk.onclick = () => { gifMode = 'search'; gifManual = false; renderPicker(); }; pBody.appendChild(bk); }
+      }
+    }
+    pickerBtn.addEventListener('click', e => { e.stopPropagation(); openPicker(!pickerEl.classList.contains('open')); });
+    document.addEventListener('click', e => { if (!pickerEl.contains(e.target) && e.target !== pickerBtn) openPicker(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') openPicker(false); });
+    document.querySelectorAll('#picker .p-tabs button').forEach(b => b.addEventListener('click', () => { pTab = b.dataset.tab; renderPicker(); }));
+
+    IC.extend({
+      uz: { 'chat.reply': "Javob berish", 'chat.reactFail': "Reaksiya qo'yilmadi: ", 'chat.today': "Bugun", 'chat.yesterday': "Kecha", 'chat.gifLabel': "🎞 GIF",
+            'gif.search': "GIF qidirish...", 'gif.urlHint': "GIF havolasini qo'ying (Giphy yoki Tenor)",
+            'gif.bad': "Faqat Giphy yoki Tenor havolasi mumkin (to'g'ridan-to'g'ri .gif).", 'gif.loadFail': "GIF'lar yuklanmadi." },
+      en: { 'chat.reply': "Reply", 'chat.reactFail': "Could not react: ", 'chat.today': "Today", 'chat.yesterday': "Yesterday", 'chat.gifLabel': "🎞 GIF",
+            'gif.search': "Search GIFs...", 'gif.urlHint': "Paste a GIF link (Giphy or Tenor)",
+            'gif.bad': "Only Giphy or Tenor links are allowed (direct .gif).", 'gif.loadFail': "Could not load GIFs." }
+    });
+
+    // ---------- Bildirishnomalar, onlayn belgisi, "yozmoqda..." ----------
+    const ONLINE_MS = 150000;
+    let seen = {}, presence = {}, onlineCount = null, presTimer = null;
+    const latest = {}, unreadMap = {}, primed = {}, lastNotified = {}, unsubLatest = {};
+    const notifCounts = { orders: 0, help: 0 };
+    const notifPanelEl = document.getElementById('notifPanel');
+    const bellBtn = document.getElementById('bellBtn');
+    const bellCount = document.getElementById('bellCount');
+    const typingBar = document.getElementById('typingBar');
+
+    function threadKey(){ return (currentThread.type === 'dm' ? 'd:' : 'g:') + currentThread.id; }
+    function saveSeen(){ try { localStorage.setItem('ic_seen_' + myUid, JSON.stringify(seen)); } catch (e) {} }
+    function agoText(ms){
+      const m = Math.floor((Date.now() - ms) / 60000);
+      if (m < 1) return tr('pres.seen') + ' ' + tr('pres.justNow');
+      if (m < 60) return tr('pres.seen') + ' ' + m + ' ' + tr('pres.min');
+      if (m < 1440) return tr('pres.seen') + ' ' + Math.floor(m / 60) + ' ' + tr('pres.hr');
+      return tr('pres.seen') + ' ' + Math.floor(m / 1440) + ' ' + tr('pres.day');
+    }
+    function isOnline(uid){ return !!presence[uid] && (Date.now() - presence[uid]) < ONLINE_MS; }
+
+    // --- sarlavha: guruhda onlayn soni, shaxsiyda holat
+    function updateHeader(){
+      if (currentThread.type === 'dm') {
+        const c = dmCache[currentThread.id]; const uid = c && c.otherUid;
+        let st = '';
+        if (uid && isOnline(uid)) st = ' · 🟢 ' + tr('pres.online');
+        else if (uid && presence[uid]) st = ' · ' + agoText(presence[uid]);
+        groupTitleEl.textContent = '👤 ' + currentThread.label + st;
+      } else {
+        const pg = privateGroups[currentThread.id];
+        groupTitleEl.textContent = tr('group.prefix') + groupLabel(currentThread.id) + (pg ? ' · ' + pg.members.length + ' ' + tr('pg.members') : '') + (!pg && onlineCount > 0 ? ' · 🟢 ' + onlineCount : '');
+      }
+      const tools = document.getElementById('pgTools');
+      const isPriv = currentThread.type === 'group' && !!privateGroups[currentThread.id];
+      tools.style.display = isPriv ? 'flex' : 'none';
+      document.getElementById('pgInvite').textContent = tr('pg.invite');
+      const lv = document.getElementById('pgLeave'); lv.textContent = tr('pg.leave'); lv.style.display = (isPriv && !isAdmin) || (isPriv && isAdmin && (privateGroups[currentThread.id].members || []).indexOf(myUid) !== -1) ? '' : 'none';
+    }
+    function paintPresence(){
+      dmListEl.querySelectorAll('button[data-uid]').forEach(b => { b.textContent = (isOnline(b.dataset.uid) ? '🟢 ' : '👤 ') + b.dataset.nick; });
+      updateHeader();
+    }
+    async function pingPresence(){
+      if (!myUid || document.hidden) return;
+      try { await db.collection('users').doc(myUid).set({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); } catch (e) {}
+    }
+    async function refreshPresence(){
+      if (!myUid || document.hidden) return;
+      const uids = Object.keys(dmCache).map(k => dmCache[k].otherUid).filter(Boolean);
+      for (let i = 0; i < uids.length; i += 10) {
+        try {
+          const s = await db.collection('users').where(firebase.firestore.FieldPath.documentId(), 'in', uids.slice(i, i + 10)).get();
+          s.forEach(d => { const ls = d.data().lastSeen; presence[d.id] = ls && ls.toMillis ? ls.toMillis() : 0; });
+        } catch (e) {}
+      }
+      if (currentThread.type === 'group') {
+        try {
+          const s = await db.collection('users').where('lastSeen', '>', firebase.firestore.Timestamp.fromMillis(Date.now() - ONLINE_MS)).get();
+          onlineCount = s.size;
+        } catch (e) { onlineCount = null; }
+      }
+      paintPresence();
+    }
+
+    // --- o'qilmagan xabarlar
+    function watchLatest(key, ref){
+      if (unsubLatest[key]) return;
+      unsubLatest[key] = ref.orderBy('time', 'desc').limit(1).onSnapshot(snap => {
+        const d = snap.docs[0]; if (!d) { primed[key] = true; return; }
+        const m = d.data({ serverTimestamps: 'estimate' });
+        latest[key] = { ms: m.time && m.time.toMillis ? m.time.toMillis() : Date.now(), uid: m.senderUid, nick: m.senderName || m.senderNickname || '', text: msgPreview(m) };
+        evalUnread(key);
+      }, () => {});
+    }
+    function evalUnread(key){
+      const l = latest[key]; if (!l || !myUid) return;
+      if (seen[key] == null) { seen[key] = l.ms; saveSeen(); }   // birinchi marta: eski tarixni o'qilmagan hisoblamaymiz
+      if ((threadKey() === key && !document.hidden) || l.uid === myUid) { if (l.ms > seen[key]) { seen[key] = l.ms; saveSeen(); } }
+      unreadMap[key] = l.ms > seen[key];
+      if (!primed[key]) { primed[key] = true; lastNotified[key] = l.ms; }
+      else if (unreadMap[key] && l.ms > (lastNotified[key] || 0)) { lastNotified[key] = l.ms; systemNotify(key, l); }
+      renderNotifUI();
+    }
+    function systemNotify(key, l){
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (!document.hidden && threadKey() === key) return;
+      const isG = key.indexOf('g:') === 0, id = key.slice(2);
+      const title = isG ? groupLabel(id) : ((dmCache[id] && dmCache[id].otherNick) || tr('chat.user'));
+      try { const n = new Notification(title, { body: (l.nick ? l.nick + ': ' : '') + l.text, icon: 'logo.png', tag: key }); n.onclick = () => { window.focus(); n.close(); }; } catch (e) {}
+    }
+    function notifItems(){
+      const items = [];
+      Object.keys(unreadMap).forEach(key => {
+        const l = latest[key]; if (!unreadMap[key] || !l) return;
+        const isG = key.indexOf('g:') === 0, id = key.slice(2);
+        const nick = isG ? '' : ((dmCache[id] && dmCache[id].otherNick) || tr('chat.user'));
+        items.push({ ms: l.ms, title: isG ? '💬 ' + groupLabel(id) : '👤 ' + nick, text: (l.nick ? l.nick + ': ' : '') + l.text,
+                     go: () => { isG ? showGroup(id) : showDM(id, nick); } });
+      });
+      items.sort((a, b) => b.ms - a.ms);
+      if (notifCounts.orders > 0) items.push({ title: '🛒 ' + tr('notif.orders'), text: String(notifCounts.orders), href: 'orders.html' });
+      if (notifCounts.help > 0) items.push({ title: '🛟 ' + tr('notif.help'), text: String(notifCounts.help), href: 'help.html' });
+      return items;
+    }
+    function paintUnreadDots(){
+      document.querySelectorAll('#groupList button, #dmList button').forEach(b => {
+        const m = /^btn-(group|dm)-(.+)$/.exec(b.id || ''); if (!m) return;
+        b.classList.toggle('has-unread', !!unreadMap[(m[1] === 'group' ? 'g:' : 'd:') + m[2]]);
+      });
+    }
+    function renderNotifUI(){
+      const items = notifItems();
+      bellCount.textContent = items.length; bellCount.style.display = items.length ? 'inline-flex' : 'none';
+      document.title = (items.length ? '(' + items.length + ') ' : '') + tr('doc.title');
+      paintUnreadDots();
+      if (!notifPanelEl.classList.contains('open')) return;
+      notifPanelEl.innerHTML = '';
+      const head = document.createElement('div'); head.className = 'notif-head'; head.textContent = '🔔 ' + tr('notif.title'); notifPanelEl.appendChild(head);
+      if ('Notification' in window && Notification.permission === 'default') {
+        const en = document.createElement('button'); en.className = 'notif-item'; en.type = 'button';
+        const b = document.createElement('b'); b.textContent = tr('notif.enable'); en.appendChild(b);
+        en.onclick = () => Notification.requestPermission().then(renderNotifUI); notifPanelEl.appendChild(en);
+      }
+      if (!items.length) { const e = document.createElement('div'); e.className = 'notif-empty'; e.textContent = tr('notif.none'); notifPanelEl.appendChild(e); return; }
+      items.forEach(it => {
+        const el = document.createElement(it.href ? 'a' : 'button'); el.className = 'notif-item';
+        if (it.href) el.href = it.href; else { el.type = 'button'; el.onclick = () => { notifPanelEl.classList.remove('open'); it.go(); toggleSide(false); }; }
+        const b = document.createElement('b'); b.textContent = it.title; const s = document.createElement('span'); s.textContent = it.text;
+        el.append(b, s); notifPanelEl.appendChild(el);
+      });
+    }
+    bellBtn.addEventListener('click', e => { e.stopPropagation(); notifPanelEl.classList.toggle('open'); renderNotifUI(); });
+    document.addEventListener('click', e => { if (!notifPanelEl.contains(e.target) && !bellBtn.contains(e.target)) notifPanelEl.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') notifPanelEl.classList.remove('open'); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { evalUnread(threadKey()); pingPresence(); refreshPresence(); } });
+
+    // --- "yozmoqda..."
+    let typingUnsub = null, typingState = {}, typingPrimed = false, lastTypingSent = 0;
+    function typingRef(){ return db.collection(currentThread.type === 'dm' ? 'dms' : 'groups').doc(currentThread.id).collection('typing'); }
+    function listenTyping(){
+      if (typingUnsub) typingUnsub();
+      typingState = {}; typingPrimed = false; renderTyping();
+      typingUnsub = typingRef().onSnapshot(snap => {
+        snap.forEach(d => {
+          if (d.id === myUid) return;
+          const x = d.data({ serverTimestamps: 'estimate' }); const at = x.at && x.at.toMillis ? x.at.toMillis() : 0;
+          const prev = typingState[d.id];
+          if (!prev || prev.at !== at) typingState[d.id] = { nick: x.nickname || '', at: at, rx: typingPrimed ? Date.now() : 0 };
+        });
+        typingPrimed = true; renderTyping();
+      }, () => {});
+    }
+    function renderTyping(){
+      const now = Date.now();
+      const names = Object.keys(typingState).filter(u => now - typingState[u].rx < 6000).map(u => typingState[u].nick).filter(Boolean);
+      let txt = '';
+      if (names.length === 1) txt = names[0] + ' ' + tr('typing.one');
+      else if (names.length === 2) txt = names.join(', ') + ' ' + tr('typing.many');
+      else if (names.length > 2) txt = names.length + ' ' + tr('typing.people');
+      const near = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 160;
+      typingBar.textContent = txt; typingBar.style.display = txt ? 'block' : 'none';
+      if (near) chatEl.scrollTop = chatEl.scrollHeight;
+    }
+    function stopTyping(){ lastTypingSent = 0; try { typingRef().doc(myUid).delete().catch(() => {}); } catch (e) {} }
+    inputEl.addEventListener('input', () => {
+      if (!myUid) return;
+      if (!inputEl.value.trim()) { if (lastTypingSent) stopTyping(); return; }
+      const now = Date.now(); if (now - lastTypingSent < 3000) return;
+      lastTypingSent = now;
+      try { typingRef().doc(myUid).set({ nickname: myDisplay || username, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); } catch (e) {}
+    });
+    setInterval(renderTyping, 1000);
+
+    // Admin bloklagan bo'lsa: yozish yopiladi, sabab ko'rsatiladi (haqiqiy cheklov Firestore qoidalarida)
+    function applyBlock(d){
+      const blocked = !!(d && d.blocked === true);
+      document.body.classList.toggle('is-blocked', blocked);
+      document.getElementById('blockBar').textContent = blocked ? tr('blocked.msg') + (d.blockedReason ? ' ' + tr('blocked.reason') + ' ' + d.blockedReason : '') : '';
+    }
+    function initNotifications(field){
+      db.collection('users').doc(myUid).onSnapshot(s => applyBlock(s.exists ? s.data() : {}), () => {});
+      try { seen = JSON.parse(localStorage.getItem('ic_seen_' + myUid) || '{}') || {}; } catch (e) { seen = {}; }
+      watchLatest('g:main', db.collection('groups').doc('main').collection('messages'));
+      (isAdmin ? FIELDS : (field && FIELDS.indexOf(field) !== -1 ? [field] : [])).forEach(f => watchLatest('g:' + f, db.collection('groups').doc(f).collection('messages')));
+      pingPresence(); setInterval(pingPresence, 60000); setInterval(refreshPresence, 60000);
+    }
+
+    IC.extend({
+      uz: { 'gif.net': "Giphy serveriga ulanib bo'lmadi (tarmoq yoki provayder to'sgan bo'lishi mumkin). Havola bilan yuboring.", 'gif.badKey': "Giphy kaliti qabul qilinmadi. Kalitni tekshiring (firebase-config.js) yoki havola bilan yuboring.", 'gif.none': "Hech narsa topilmadi.", 'gif.limit': "Giphy so'rov limiti vaqtincha tugadi. Birozdan keyin urinib ko'ring yoki havola bilan yuboring.", 'gif.linkMode': "🔗 Havola bilan yuborish", 'gif.searchMode': "🔍 Qidirishga qaytish",
+            'att.title': "Rasm yoki fayl yuborish", 'att.imageLabel': "🖼 Rasm", 'att.dl': "Yuklab olish", 'att.dlFail': "Yuklab bo'lmadi: ",
+            'att.badType': "Bu fayl turi qabul qilinmaydi. Ruxsat: rasm, PDF, Office hujjatlari, TXT, ZIP va kod fayllari.", 'att.tooBig': "Fayl juda katta (eng ko'pi bilan 600 KB).", 'att.imgFail': "Rasmni qayta ishlab bo'lmadi.",
+            'pg.new': "➕ Yangi guruh", 'pg.namePrompt': "Yopiq guruh nomi (2–40 belgi):", 'pg.invite': "🔗 Taklif havolasi", 'pg.leave': "🚪 Chiqish",
+            'pg.copied': "Taklif havolasi nusxalandi! Uni do'stlaringizga yuboring:", 'pg.copyFail': "Havolani qo'lda nusxalang:", 'pg.adminNote': "Eslatma: adminlar barcha guruhlarni ko'ra oladi.",
+            'pg.leaveConfirm': "Guruhdan chiqasizmi?", 'pg.notFound': "Guruh topilmadi yoki havola yaroqsiz.", 'pg.members': "a'zo", 'pg.createFail': "Guruh yaratilmadi: ",
+            'blocked.msg': "Hisobingiz bloklangan — xabar yubora olmaysiz.", 'blocked.reason': "Sabab:", 'notif.title': "Bildirishnomalar", 'notif.none': "Yangi bildirishnoma yo'q.", 'notif.enable': "Brauzer bildirishnomalarini yoqish",
+            'notif.orders': "Yangi buyurtmalar", 'notif.help': "Yordam markazidan yangi javob",
+            'pres.online': "onlayn", 'pres.seen': "oxirgi marta", 'pres.justNow': "hozirgina", 'pres.min': "daq. oldin", 'pres.hr': "soat oldin", 'pres.day': "kun oldin",
+            'typing.one': "yozmoqda...", 'typing.many': "yozmoqda...", 'typing.people': "kishi yozmoqda..." },
+      en: { 'gif.net': "Could not reach Giphy (your network or provider may be blocking it). Send a link instead.", 'gif.badKey': "The Giphy key was rejected. Check the key (firebase-config.js) or send a link.", 'gif.none': "Nothing found.", 'gif.limit': "The Giphy request limit is reached for now. Try again later or send a link.", 'gif.linkMode': "🔗 Send by link", 'gif.searchMode': "🔍 Back to search",
+            'att.title': "Send an image or file", 'att.imageLabel': "🖼 Image", 'att.dl': "Download", 'att.dlFail': "Could not download: ",
+            'att.badType': "This file type isn't allowed. Allowed: images, PDF, Office documents, TXT, ZIP and code files.", 'att.tooBig': "The file is too large (600 KB max).", 'att.imgFail': "Could not process the image.",
+            'pg.new': "➕ New group", 'pg.namePrompt': "Private group name (2–40 characters):", 'pg.invite': "🔗 Invite link", 'pg.leave': "🚪 Leave",
+            'pg.copied': "Invite link copied! Send it to your friends:", 'pg.copyFail': "Copy the link manually:", 'pg.adminNote': "Note: admins can see all groups.",
+            'pg.leaveConfirm': "Leave this group?", 'pg.notFound': "Group not found or the link is not valid.", 'pg.members': "members", 'pg.createFail': "Could not create the group: ",
+            'blocked.msg': "Your account is blocked — you can't send messages.", 'blocked.reason': "Reason:", 'notif.title': "Notifications", 'notif.none': "No new notifications.", 'notif.enable': "Enable browser notifications",
+            'notif.orders': "New orders", 'notif.help': "New reply from Help center",
+            'pres.online': "online", 'pres.seen': "last seen", 'pres.justNow': "just now", 'pres.min': "min ago", 'pres.hr': "h ago", 'pres.day': "d ago",
+            'typing.one': "is typing...", 'typing.many': "are typing...", 'typing.people': "people are typing..." }
+    });
+
+    // ---------- Rasm va fayl yuborish ----------
+    const FILE_EXT = ['pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv','md','json','zip','rar','7z','py','js','css','html','java','cpp','c'];
+    const MAX_FILE = 600 * 1024;   // base64 bo'lgach ~800 KB: Firestore hujjat chegarasi (1 MB) ichida
+    const attachBtn = document.getElementById('attachBtn');
+    const attachFile = document.getElementById('attachFile');
+    const lightboxEl = document.getElementById('lightbox');
+
+    function fmtSize(n){ n = Number(n) || 0; return n < 1024 ? n + ' B' : (n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'); }
+    function safeName(n){ return String(n || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120); }
+    function openLightbox(src){ document.getElementById('lbImg').src = src; lightboxEl.classList.add('open'); }
+    lightboxEl.addEventListener('click', () => lightboxEl.classList.remove('open'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') lightboxEl.classList.remove('open'); });
+
+    function filesRef(){ return db.collection(currentThread.type === 'dm' ? 'dms' : 'groups').doc(currentThread.id).collection('files'); }
+    function readDataUrl(file){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error('read')); fr.readAsDataURL(file); }); }
+    // Rasmni kichraytirib, JPEG matn ko'rinishiga o'tkazish (~200 KB gacha)
+    async function compressImage(file){
+      const src = await readDataUrl(file);
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; });
+      for (const maxW of [900, 720, 560, 420]) {
+        const k = Math.min(1, maxW / img.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+        for (const q of [0.72, 0.6, 0.5]) { const out = c.toDataURL('image/jpeg', q); if (out.length <= 200000) return out; }
+      }
+      throw new Error('big');
+    }
+    async function sendAttachment(file){
+      if (!file || !myUid) return;
+      attachBtn.disabled = true; attachBtn.textContent = '⏳';
+      try {
+        if (file.type && file.type.indexOf('image/') === 0) {
+          let data; try { data = await compressImage(file); } catch (e) { alert(tr('att.imgFail')); return; }
+          await sendPayload({ type: 'image', image: data }, tr('att.imageLabel'));
+        } else {
+          const ext = (file.name.split('.').pop() || '').toLowerCase();
+          if (FILE_EXT.indexOf(ext) === -1) { alert(tr('att.badType')); return; }
+          if (file.size > MAX_FILE) { alert(tr('att.tooBig')); return; }
+          const b64 = (await readDataUrl(file)).split(',')[1] || '';
+          const name = safeName(file.name);
+          const ref = await filesRef().add({ name: name, size: file.size, data: b64, senderUid: myUid, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await sendPayload({ type: 'file', fileId: ref.id, fileName: name, fileSize: file.size }, '📎 ' + name);
+        }
+      } catch (e) { alert(tr('chat.sendFail') + (e.code || e.message)); }
+      finally { attachBtn.disabled = false; attachBtn.textContent = '📎'; }
+    }
+    async function downloadFile(msg, btn){
+      const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳';
+      try {
+        const s = await filesRef().doc(msg.fileId).get(); if (!s.exists) throw new Error('404');
+        const d = s.data(); const bin = atob(d.data); const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([arr], { type: 'application/octet-stream' }));   // hech qachon sahifa sifatida ochilmaydi
+        const a = document.createElement('a'); a.href = url; a.download = safeName(d.name || msg.fileName);
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (e) { alert(tr('att.dlFail') + (e.code || e.message)); }
+      finally { btn.disabled = false; btn.textContent = old; }
+    }
+    attachBtn.addEventListener('click', () => attachFile.click());
+    attachFile.addEventListener('change', () => { const f = attachFile.files[0]; attachFile.value = ''; sendAttachment(f); });
+
+    // ---------- Telefon: yon panel (👥) va xabarni bosib o'chirish ----------
+    const sidebarEl = document.querySelector('.sidebar');
+    const backdropEl = document.getElementById('sideBackdrop');
+    function toggleSide(open){ sidebarEl.classList.toggle('open', open); backdropEl.classList.toggle('show', open); }
+    document.getElementById('sideToggle').addEventListener('click', () => toggleSide(!sidebarEl.classList.contains('open')));
+    backdropEl.addEventListener('click', () => toggleSide(false));
+    sidebarEl.addEventListener('click', e => { if (e.target.closest('button.btn') || e.target.closest('.people-result button')) toggleSide(false); });
+    chatEl.addEventListener('click', e => {
+      if (e.target.closest('.acts') || e.target.closest('a')) return;
+      const b = e.target.closest('.bubble');
+      document.querySelectorAll('.bubble.show-acts').forEach(x => { if (x !== b) x.classList.remove('show-acts'); });
+      if (!b) return;
+      b.classList.toggle('show-acts');
+      const a = b.querySelector('.acts');
+      if (a && b.classList.contains('show-acts')) a.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+
+    // Til almashganda JS yaratgan matnlarni yangilaymiz
+    window.addEventListener('ic:lang', function(){
+      renderSidebar(currentField);
+      if (currentThread.type === 'group') {
+        currentThread.label = groupLabel(currentThread.id);
+        updateHeader(); paintUnreadDots(); paintPresence();
+        const b = document.getElementById('btn-group-' + currentThread.id);
+        if (b) b.classList.add('active');
+      }
+      updateAuthButtons(username);
+      if (lastMessages) renderMessages(lastMessages);
+      if (pickerEl.classList.contains('open')) renderPicker();
+    });
+
+    // ---- Firebase auth guard: faqat ro'yxatdan o'tib, sohasini tanlagan foydalanuvchi chatga kira oladi ----
+    auth.onAuthStateChanged(async function(user){
+      if(!user){
+        const j = new URLSearchParams(location.search).get('join'); if (j) { try { sessionStorage.setItem('ic_join', j); } catch (e) {} }
+        window.location.href = 'auth.html';
+        return;
+      }
+      try{
+        const doc = await db.collection('users').doc(user.uid).get();
+        if(!doc.exists || !doc.data().profileComplete){
+          window.location.href = 'onboarding.html';
+          return;
+        }
+        const data = doc.data();
+        username = data.nickname;
+        myUid = user.uid;
+        isAdmin = (data.role === 'admin');
+        localStorage.setItem('chat_username', username);
+        myPhoto = data.photo || '';
+        myDisplay = data.displayName || '';
+        initNotifications(data.field);
+        updateAuthButtons(username);
+        currentField = data.field;
+        listenPrivateGroups();
+        renderSidebar(data.field);
+        showGroup('main');
+        listenDMs();
+        const joinId = new URLSearchParams(location.search).get('join') || sessionStorage.getItem('ic_join');
+        if (joinId && /^[A-Za-z0-9]{10,40}$/.test(joinId)) joinGroup(joinId);
+
+        const adminLink = document.getElementById('adminLink');
+        if(adminLink) adminLink.style.display = (data.role === 'admin') ? 'inline-flex' : 'none';
+
+        // Help sahifasidan admin javobi kelganda nav'da belgi ko'rsatish
+        db.collection('support').doc(user.uid).onSnapshot(snap=>{
+          const badge = document.getElementById('helpBadge');
+          if(!badge) return;
+          const unread = snap.exists ? (snap.data().unreadForUser || 0) : 0;
+          notifCounts.help = unread; renderNotifUI();
+          if(unread > 0){ badge.textContent = unread; badge.style.display = 'inline-block'; }
+          else { badge.style.display = 'none'; }
+        });
+
+        // Yangi buyurtmalar soni — nav'da belgi
+        db.collection('orders').where('toUid','==',user.uid).onSnapshot(snap=>{
+          const badge = document.getElementById('orderBadge');
+          if(!badge) return;
+          let n = 0; snap.forEach(d=>{ if((d.data().status||'new')==='new') n++; });
+          notifCounts.orders = n; renderNotifUI();
+          if(n > 0){ badge.textContent = n; badge.style.display = 'inline-block'; }
+          else { badge.style.display = 'none'; }
+        }, ()=>{});
+      }catch(e){
+        console.error('Auth guard xatosi:', e);
+      }
+    });
+  </script>
+
+  <!-- AI modal (loads external page in iframe; use "Open in new tab" if embedding blocked) -->
+  <div id="aiModal" class="ai-modal" role="dialog" aria-hidden="true">
+    <div class="ai-header">
+      <strong data-i18n="ai.title">🤖 AI Yordamchi</strong>
+      <div class="ai-head-btns">
+        <button id="aiNew" class="btn ghost" type="button" title="Yangi suhbat" data-i18n-title="ai.new">➕</button>
+        <button id="aiClose" class="btn ghost" type="button">✕</button>
+      </div>
+    </div>
+    <div class="ai-body" id="aiBody">
+      <div class="ai-empty" id="aiEmpty">
+        <p data-i18n="ai.empty" style="margin:0">👋 Salom! Savolingizni yozing — dasturlash, sayt, yoki umuman nimadir bo'yicha yordam bera olaman.</p>
+        <div class="ai-chips" id="aiChips"></div>
+      </div>
+    </div>
+    <div class="ai-input-row">
+      <textarea id="aiInput" rows="1" placeholder="Savolingizni yozing..." data-i18n-placeholder="ai.placeholder"></textarea>
+      <button id="aiSendBtn" class="btn primary" type="button" onclick="window.__aiSend()" data-i18n="chat.send">Yuborish</button>
+    </div>
+  </div>
+
+  <script>
+    // AI tugmasi -> modalni ochish/yopish (xabar yuborish quyidagi AI modul skriptida)
+    (function(){
+      const btn = document.getElementById('btn-ai');
+      const modal = document.getElementById('aiModal');
+      const closeBtn = document.getElementById('aiClose');
+
+      function showModal(){
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden','false');
+        window.dispatchEvent(new Event('ic:ai-open'));
+        document.getElementById('aiInput').focus();
+      }
+      function hideModal(){
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden','true');
+      }
+
+      btn && btn.addEventListener('click', (e)=>{ e.preventDefault(); showModal(); });
+      closeBtn && closeBtn.addEventListener('click', hideModal);
+      document.addEventListener('keydown', (ev)=>{ if(ev.key === 'Escape') hideModal(); });
+    })();
+  </script>
+
+  <!-- ---------- AI yordamchi (Groq, Cloudflare Worker orqali) ---------- -->
+  <script type="module">
+    // Cloudflare Worker manzili (API kalit sahifada EMAS, faqat Worker'ning maxfiy sozlamalarida turadi).
+    const tr = window.IC.t;
+    const AI_PROXY_URL = "https://silent-leaf-63ba.golibxonyunusov9.workers.dev";
+    const MAX_STORE = 40;   // brauzerda saqlanadigan xabarlar
+    const MAX_SEND = 12;    // Worker'ga yuboriladigan oxirgi xabarlar
+
+    let chatHistory = [];   // [{ role: 'user'|'assistant', content }]
+    let restored = false;
+
+    const aiBody = document.getElementById('aiBody');
+    const aiEmpty = document.getElementById('aiEmpty');
+    const aiChips = document.getElementById('aiChips');
+    const aiInput = document.getElementById('aiInput');
+    const aiSendBtn = document.getElementById('aiSendBtn');
+
+    // ---- Tarixni saqlash (har bir foydalanuvchi uchun alohida, shu brauzerda)
+    const storeKey = () => 'ic_ai_' + ((typeof myUid !== 'undefined' && myUid) ? myUid : 'guest');
+    function saveHistory(){ try { localStorage.setItem(storeKey(), JSON.stringify(chatHistory.slice(-MAX_STORE))); } catch (e) {} }
+    function loadHistory(){
+      try {
+        const a = JSON.parse(localStorage.getItem(storeKey()) || '[]');
+        return Array.isArray(a) ? a.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-MAX_STORE) : [];
+      } catch (e) { return []; }
+    }
+
+    // ---- Nusxalash
+    async function copyText(text, btn){
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) {} ta.remove();
+      }
+      const old = btn.textContent; btn.textContent = tr('ai.copied'); setTimeout(() => { btn.textContent = old; }, 1500);
+    }
+
+    // ---- Xavfsiz markdown (innerHTML ishlatilmaydi): **qalin**, *kursiv*, `kod`, ro'yxatlar, sarlavhalar, ``` kod bloklari
+    function inlineNodes(text, parent){
+      text.split(/(`[^`\n]+`)/).forEach(seg => {
+        if (seg.length > 2 && seg[0] === '`' && seg[seg.length - 1] === '`') {
+          const c = document.createElement('code'); c.textContent = seg.slice(1, -1); parent.appendChild(c); return;
+        }
+        const re = /\*\*(.+?)\*\*|\*([^*\s][^*]*?)\*/g; let last = 0, m;
+        while ((m = re.exec(seg))) {
+          if (m.index > last) parent.appendChild(document.createTextNode(seg.slice(last, m.index)));
+          const el = document.createElement(m[1] != null ? 'strong' : 'em'); el.textContent = m[1] != null ? m[1] : m[2]; parent.appendChild(el);
+          last = m.index + m[0].length;
+        }
+        if (last < seg.length) parent.appendChild(document.createTextNode(seg.slice(last)));
+      });
+    }
+    function renderTextBlock(raw, parent){
+      let list = null;
+      raw.split('\n').forEach(line => {
+        let m;
+        if ((m = line.match(/^\s*[*\-]\s+(.*)$/)) || (m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+          const tag = /^\s*\d/.test(line) ? 'OL' : 'UL';
+          if (!list || list.tagName !== tag) { list = document.createElement(tag.toLowerCase()); parent.appendChild(list); }
+          const li = document.createElement('li'); inlineNodes(m[1], li); list.appendChild(li); return;
+        }
+        list = null;
+        if (!line.trim()) return;
+        const p = document.createElement('p'); p.style.margin = '0 0 8px';
+        if ((m = line.match(/^#{1,4}\s+(.*)$/))) { const s = document.createElement('strong'); inlineNodes(m[1], s); p.appendChild(s); }
+        else inlineNodes(line, p);
+        parent.appendChild(p);
+      });
+    }
+    function codeBlock(lang, code){
+      const box = document.createElement('div'); box.className = 'code-block';
+      const head = document.createElement('div'); head.className = 'code-head';
+      const l = document.createElement('span'); l.textContent = lang || 'code';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = tr('ai.copy'); b.onclick = () => copyText(code, b);
+      head.append(l, b);
+      const pre = document.createElement('pre'), c = document.createElement('code'); c.textContent = code; pre.appendChild(c);
+      box.append(head, pre); return box;
+    }
+    function renderBot(raw, div){
+      const re = /```([\w+#.-]*)[^\n]*\n([\s\S]*?)```/g; let last = 0, m;
+      while ((m = re.exec(raw))) {
+        if (m.index > last) renderTextBlock(raw.slice(last, m.index), div);
+        div.appendChild(codeBlock(m[1], m[2].replace(/\n$/, ''))); last = m.index + m[0].length;
+      }
+      if (last < raw.length) renderTextBlock(raw.slice(last), div);
+    }
+
+    function addBubble(text, who, noScroll){
+      aiEmpty.style.display = 'none';
+      const div = document.createElement('div');
+      div.className = 'ai-msg ' + who;
+      if (who === 'bot') {
+        renderBot(text, div);
+        const acts = document.createElement('div'); acts.className = 'ai-actions';
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = tr('ai.copy'); b.onclick = () => copyText(text, b);
+        acts.appendChild(b); div.appendChild(acts);
+      } else div.textContent = text;
+      aiBody.appendChild(div);
+      if (!noScroll) aiBody.scrollTop = aiBody.scrollHeight;
+      return div;
+    }
+
+    // ---- Tarixni tiklash va yangi suhbat
+    function restoreOnce(){
+      if (restored) return; restored = true;
+      chatHistory = loadHistory();
+      chatHistory.forEach(m => addBubble(m.content, m.role === 'user' ? 'user' : 'bot', true));
+      aiBody.scrollTop = aiBody.scrollHeight;
+    }
+    function resetChat(){
+      if (chatHistory.length && !confirm(tr('ai.newConfirm'))) return;
+      chatHistory = []; saveHistory();
+      aiBody.querySelectorAll('.ai-msg').forEach(e => e.remove());
+      aiEmpty.style.display = '';
+    }
+    window.addEventListener('ic:ai-open', restoreOnce);
+    document.getElementById('aiNew').addEventListener('click', resetChat);
+
+    // ---- Tez tugmalar
+    const CHIPS = [
+      { label: 'ai.chip.idea', prompt: 'ai.p.idea', send: true },
+      { label: 'ai.chip.explain', prompt: 'ai.p.explain', send: false },
+      { label: 'ai.chip.bug', prompt: 'ai.p.bug', send: false },
+      { label: 'ai.chip.colors', prompt: 'ai.p.colors', send: true }
+    ];
+    function renderChips(){
+      aiChips.innerHTML = '';
+      CHIPS.forEach(c => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'ai-chip'; b.textContent = tr(c.label);
+        b.onclick = () => {
+          aiInput.value = tr(c.prompt);
+          if (c.send) window.__aiSend(); else { autoGrow(); aiInput.focus(); aiInput.setSelectionRange(aiInput.value.length, aiInput.value.length); }
+        };
+        aiChips.appendChild(b);
+      });
+    }
+    window.addEventListener('ic:lang', renderChips);
+
+    // ---- Yozish maydoni: ko'p qatorli, o'zi kengayadi
+    const isTouch = window.matchMedia('(hover: none)').matches;
+    function autoGrow(){ aiInput.style.height = 'auto'; aiInput.style.height = Math.min(aiInput.scrollHeight, 120) + 'px'; }
+    aiInput.addEventListener('input', autoGrow);
+    aiInput.addEventListener('keydown', e => {
+      // Kompyuterda Enter — yuborish, Shift+Enter — yangi qator. Telefonda Enter — yangi qator.
+      if (e.key === 'Enter' && !e.shiftKey && !isTouch && !e.isComposing) { e.preventDefault(); window.__aiSend(); }
+    });
+
+    window.__aiSend = async function(){
+      const text = aiInput.value.trim().slice(0, 4000);
+      if (!text || aiSendBtn.disabled) return;
+      restoreOnce();
+      aiInput.value = ''; autoGrow();
+      aiInput.disabled = true; aiSendBtn.disabled = true;
+
+      addBubble(text, 'user');
+      const typingEl = addBubble(tr('ai.typing'), 'typing');
+      try {
+        chatHistory.push({ role: 'user', content: text });
+        const res = await fetch(AI_PROXY_URL, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: chatHistory.slice(-MAX_SEND) })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.reply) { throw new Error(data.error || ('HTTP ' + res.status)); }
+        chatHistory.push({ role: 'assistant', content: String(data.reply) });
+        saveHistory();
+        typingEl.remove();
+        addBubble(String(data.reply), 'bot');
+      } catch (err) {
+        console.error('AI xatosi:', err);
+        typingEl.remove();
+        chatHistory.pop(); // muvaffaqiyatsiz so'rovni tarixdan olib tashlaymiz
+        let msg = tr('ai.err');
+        if (AI_PROXY_URL.includes('SHU-YERGA')) msg = tr('ai.notSet');
+        else if (String(err && err.message).includes('429')) msg = tr('ai.rate');
+        const eb = addBubble(msg, 'bot error'); const a = eb.querySelector('.ai-actions'); if (a) a.remove();
+      } finally {
+        aiInput.disabled = false; aiSendBtn.disabled = false;
+        if (!isTouch) aiInput.focus();
+      }
+    };
+
+    window.IC.extend({
+      uz: { 'ai.new': "Yangi suhbat", 'ai.newConfirm': "Suhbat tarixi o'chiriladi. Davom etasizmi?", 'ai.copy': "📋 Nusxalash", 'ai.copied': "✓ Nusxalandi",
+            'ai.chip.idea': "💡 Loyiha g'oyasi", 'ai.chip.explain': "📖 Kodni tushuntir", 'ai.chip.bug': "🐞 Xatoni top", 'ai.chip.colors': "🎨 Rang palitrasi",
+            'ai.p.idea': "Boshlang'ich dasturchi uchun 3 ta qiziqarli web loyiha g'oyasini ayt. Har biriga qisqa tavsif va qaysi texnologiyalar kerakligini yoz.",
+            'ai.p.explain': "Quyidagi kodni oddiy tilda, qadamma-qadam tushuntirib ber:\n\n",
+            'ai.p.bug': "Quyidagi kodda xatoni top va qanday tuzatishni tushuntir:\n\n",
+            'ai.p.colors': "Qorong'i mavzudagi sayt uchun chiroyli 5 ta rang palitrasini HEX kodlari bilan taklif qil." },
+      en: { 'ai.new': "New chat", 'ai.newConfirm': "This will clear the conversation. Continue?", 'ai.copy': "📋 Copy", 'ai.copied': "✓ Copied",
+            'ai.chip.idea': "💡 Project idea", 'ai.chip.explain': "📖 Explain code", 'ai.chip.bug': "🐞 Find the bug", 'ai.chip.colors': "🎨 Color palette",
+            'ai.p.idea': "Give me 3 fun web project ideas for a beginner developer. For each, add a short description and the technologies needed.",
+            'ai.p.explain': "Explain the following code in plain language, step by step:\n\n",
+            'ai.p.bug': "Find the bug in the following code and explain how to fix it:\n\n",
+            'ai.p.colors': "Suggest a nice 5-color palette with HEX codes for a dark-themed website." }
+    });
+    renderChips();
+  </script>
+
+</body>
+</html>

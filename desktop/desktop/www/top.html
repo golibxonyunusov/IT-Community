@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="stylesheet" href="theme.css?v=3">
+  <script src="site.js?v=4"></script>
+  <title data-i18n="top.doc">Reyting — IT-Community</title>
+  <style>
+    .wrap{ max-width:760px; margin:0 auto; padding:0 16px 60px; }
+    .tools{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px; }
+    .seg{ display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    .seg button{ background:transparent; border:none; color:var(--muted); padding:10px 16px; font:600 14px 'Inter',sans-serif; cursor:pointer; }
+    .seg button.on{ background:var(--gold); color:#0b1220; }
+    .tools select{ padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); font-size:15px; }
+    .row{ display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-bottom:10px; text-decoration:none; color:inherit; }
+    .row:hover{ border-color:rgba(255,212,0,0.45); }
+    .row.me{ border-color:var(--gold); }
+    .rank{ width:40px; flex:none; text-align:center; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:20px; color:var(--muted); }
+    .av{ width:48px; height:48px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:#fff; background-size:cover; background-position:center; }
+    .info{ flex:1; min-width:0; }
+    .nm{ font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sub{ color:var(--muted); font-size:12.5px; margin-top:2px; }
+    .medals{ margin-top:4px; font-size:16px; letter-spacing:2px; }
+    .score{ text-align:right; font-weight:700; color:var(--gold); font-size:18px; flex:none; }
+    .score small{ display:block; color:var(--muted); font-weight:500; font-size:12px; }
+    .empty{ color:var(--muted); text-align:center; padding:40px 10px; }
+    @media(max-width:560px){ .row{ padding:10px 12px; gap:10px; } .rank{ width:30px; font-size:17px; } .av{ width:42px; height:42px; } }
+  </style>
+</head>
+<body>
+  <nav class="site-nav">
+    <a href="index.html" class="brand" style="display:flex;align-items:center"><img src="logo.png" alt="IT-Community" style="height:40px;width:40px;border-radius:10px;display:block"></a>
+    <div class="nav-links">
+      <a href="index.html" data-i18n="nav.home">Home</a>
+      <a href="web.html" data-i18n="nav.web">Web</a>
+      <a href="Game.html" data-i18n="nav.game">Game</a>
+      <a href="top.html" class="active" data-i18n="nav.top">Reyting</a>
+      <a href="help.html" data-i18n="nav.help">Help</a>
+    </div>
+    <div class="nav-right"></div>
+  </nav>
+
+  <div class="page-hero">
+    <h1 data-i18n="top.h1">🏆 Reyting</h1>
+    <p data-i18n="top.sub">Mijozlar bahosiga ko'ra eng yaxshi mutaxassislar.</p>
+  </div>
+
+  <main class="wrap">
+    <div class="tools">
+      <div class="seg"><button type="button" id="tabRating" class="on" data-i18n="top.byRating">⭐ Baho bo'yicha</button><button type="button" id="tabPopular" data-i18n="top.byPopular">🔥 Eng ko'p baholangan</button></div>
+      <select id="fieldSel"></select>
+    </div>
+    <div id="list"><div class="empty" data-i18n="chat.loading">Yuklanmoqda...</div></div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    IC.extend({
+      uz: { 'top.doc': "Reyting — IT-Community", 'top.h1': "🏆 Reyting", 'top.sub': "Mijozlar bahosiga ko'ra eng yaxshi mutaxassislar.",
+            'top.byRating': "⭐ Baho bo'yicha", 'top.byPopular': "🔥 Eng ko'p baholangan", 'top.all': "Barcha yo'nalishlar",
+            'top.reviews': "ta baho", 'top.empty': "Hali baholar yo'q. Birinchi buyurtmani bajarib, reytingga kiring!", 'top.err': "Yuklab bo'lmadi: ",
+            'f.web': "Web dasturchilar", 'f.designer': "Dizaynerlar", 'f.app': "App dasturchilar", 'f.gamer': "Gamerlar", 'f.streamer': "Streamerlar", 'f.other': "Boshqa dasturchilar" },
+      en: { 'top.doc': "Ranking — IT-Community", 'top.h1': "🏆 Ranking", 'top.sub': "The best specialists by client reviews.",
+            'top.byRating': "⭐ By rating", 'top.byPopular': "🔥 Most reviewed", 'top.all': "All fields",
+            'top.reviews': "reviews", 'top.empty': "No reviews yet. Complete your first order to join the ranking!", 'top.err': "Could not load: ",
+            'f.web': "Web developers", 'f.designer': "Designers", 'f.app': "App developers", 'f.gamer': "Gamers", 'f.streamer': "Streamers", 'f.other': "Other developers" }
+    });
+    const tr = IC.t;
+    const FIELDS = ['web', 'designer', 'app', 'gamer', 'streamer', 'other'];
+    const PHOTO_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/;
+    const listEl = document.getElementById('list'), fieldSel = document.getElementById('fieldSel');
+    let rows = [], mode = 'rating', myUid = null, loaded = false;
+
+    function hue(s){ let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+    function fillFieldSel(){
+      const cur = fieldSel.value || 'all'; fieldSel.innerHTML = '';
+      [['all', tr('top.all')]].concat(FIELDS.map(f => [f, tr('f.' + f)])).forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; fieldSel.appendChild(op); });
+      fieldSel.value = cur;
+    }
+
+    function render(){
+      if (!loaded) return;
+      const f = fieldSel.value;
+      const list = rows.filter(r => r.blocked !== true && (f === 'all' || r.field === f));
+      list.sort((a, b) => mode === 'rating' ? (b.score - a.score || b.n - a.n) : (b.n - a.n || b.avg - a.avg));
+      listEl.innerHTML = '';
+      if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = tr('top.empty'); listEl.appendChild(e); return; }
+      list.slice(0, 50).forEach((r, i) => {
+        const a = document.createElement('a'); a.className = 'row' + (r.uid === myUid ? ' me' : ''); a.href = 'profile.html?user=' + encodeURIComponent(r.nickname || '');
+        const rank = document.createElement('div'); rank.className = 'rank'; rank.textContent = ['🥇', '🥈', '🥉'][i] || String(i + 1);
+        const av = document.createElement('div'); av.className = 'av'; const name = r.displayName || r.nickname || '?';
+        av.style.backgroundColor = 'hsl(' + hue(name) + ' 55% 42%)';
+        if (typeof r.photo === 'string' && PHOTO_RE.test(r.photo)) av.style.backgroundImage = 'url("' + r.photo + '")'; else av.textContent = name.trim().slice(0, 2).toUpperCase();
+        const info = document.createElement('div'); info.className = 'info';
+        const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name;
+        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = '@' + (r.nickname || '') + (r.field ? ' · ' + tr('f.' + r.field) : '');
+        info.append(nm, sub);
+        const bs = IC.badges(r, { reviews: r.n, avg: r.avg, works: null }).slice(0, 5);
+        if (bs.length) { const m = document.createElement('div'); m.className = 'medals'; bs.forEach(b => { const s = document.createElement('span'); s.textContent = b.icon; s.title = b.label; m.appendChild(s); }); info.appendChild(m); }
+        const sc = document.createElement('div'); sc.className = 'score'; sc.textContent = '⭐ ' + r.avg.toFixed(1);
+        const sm = document.createElement('small'); sm.textContent = r.n + ' ' + tr('top.reviews'); sc.appendChild(sm);
+        a.append(rank, av, info, sc); listEl.appendChild(a);
+      });
+    }
+
+    async function load(){
+      try {
+        const rs = await db.collection('reviews').get();
+        const agg = {};
+        rs.forEach(d => { const r = d.data(); if (!r.toUid) return; const x = agg[r.toUid] || (agg[r.toUid] = { n: 0, sum: 0 }); x.n++; x.sum += Number(r.rating) || 0; });
+        const uids = Object.keys(agg); const users = {};
+        for (let i = 0; i < uids.length; i += 10) {
+          const s = await db.collection('users').where(firebase.firestore.FieldPath.documentId(), 'in', uids.slice(i, i + 10)).get();
+          s.forEach(d => { users[d.id] = d.data(); });
+        }
+        // Reyting: ishonchli o'rtacha (kam bahoga haddan tashqari ishonmaslik uchun 3 ta "o'rtacha 4" bahodan boshlanadi)
+        rows = uids.filter(u => users[u]).map(u => Object.assign({ uid: u, n: agg[u].n, avg: agg[u].sum / agg[u].n, score: (agg[u].sum + 12) / (agg[u].n + 3) }, users[u]));
+        loaded = true; render();
+      } catch (e) { listEl.innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = tr('top.err') + (e.code || e.message); listEl.appendChild(d); }
+    }
+
+    document.getElementById('tabRating').onclick = () => { mode = 'rating'; document.getElementById('tabRating').classList.add('on'); document.getElementById('tabPopular').classList.remove('on'); render(); };
+    document.getElementById('tabPopular').onclick = () => { mode = 'popular'; document.getElementById('tabPopular').classList.add('on'); document.getElementById('tabRating').classList.remove('on'); render(); };
+    fieldSel.addEventListener('change', render);
+    window.addEventListener('ic:lang', () => { fillFieldSel(); render(); });
+    fillFieldSel();
+    auth.onAuthStateChanged(u => { myUid = u ? u.uid : null; render(); });
+    load();
+  </script>
+</body>
+</html>

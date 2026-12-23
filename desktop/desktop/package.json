@@ -1,0 +1,26 @@
+{
+  "name": "it-community-desktop",
+  "version": "1.0.0",
+  "description": "IT-Community",
+  "main": "main.js",
+  "scripts": {
+    "copy": "node copy.js",
+    "start": "npm run copy && electron .",
+    "build": "npm run copy && electron-builder --win"
+  },
+  "build": {
+    "appId": "com.itcommunity.desktop",
+    "productName": "IT-Community",
+    "files": [
+      "main.js",
+      "www/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
