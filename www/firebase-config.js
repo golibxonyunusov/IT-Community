@@ -33,5 +33,6 @@ function nickToEmail(nickname) {
   return sanitizeNickname(nickname) + NICK_DOMAIN;
 }
 
-// GIF qidiruvi uchun Giphy kaliti (ochiq kalit: u brauzerda ishlatiladi, parol emas).
-window.GIPHY_KEY = "M7HEG7TWLX3t3hDg9CSHcKuIf4Uwv4f9";
+// GIF qidiruvi uchun Cloudflare Worker.
+// Giphy kaliti Worker ichida turadi; brauzer Giphy API'siga emas, Worker'ga murojaat qiladi.
+window.GIF_PROXY = "https://silent-leaf-63ba.golibxonyunusov9.workers.dev/";
